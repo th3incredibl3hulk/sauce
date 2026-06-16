@@ -1,0 +1,310 @@
+# Context Engine Domain Ontology — analytics-agent
+# Format: OWL/RDFS + SHACL (YAML serialization)
+# Export to Turtle: distill ontology export --format turtle
+
+"@context":
+  ce: "https://schema.collibra.com/ce/v1#"
+  owl: "http://www.w3.org/2002/07/owl#"
+  rdfs: "http://www.w3.org/2000/01/rdf-schema#"
+  sh: "http://www.w3.org/ns/shacl#"
+  xsd: "http://www.w3.org/2001/XMLSchema#"
+  skos: "http://www.w3.org/2004/02/skos/core#"
+
+id: "https://schema.collibra.com/ce/ontology/analytics-agent"
+name: analytics-agent
+version: "1.0.0"
+
+# ──────────────────────────────────────────────────────────────────────
+# Entity Types (owl:Class)
+# ──────────────────────────────────────────────────────────────────────
+
+entityTypes:
+  - name: Metric
+    definition: >-
+      A named business measure that produces a single scalar value. Look
+      for: KPIs, ratios, scores, rates, indexes, aggregations
+      (avg/sum/count), composite calculations that combine multiple
+      columns. Each metric must capture its full derivation: which columns
+      feed it, the exact arithmetic, and any prerequisite filters or dedup
+      steps. A metric answers a business question ('what is our churn
+      rate?'); a formula is a reusable SQL fragment that may appear inside
+      multiple metrics.
+
+  - name: Column
+    definition: >-
+      A specific database column that stores a value. The entity name MUST
+      be the verbatim table.column reference exactly as it appears in the
+      database (e.g. "maintenance_claims.warrclaims", "inverters.sn"). Look
+      for: columns referenced in domain logic, columns with coded/enumerated
+      values, columns that serve as temporal keys or snapshot timestamps,
+      columns with non-obvious names that need a human-readable mapping.
+      When a column has a finite set of valid values (status codes, category
+      labels, flags), extract each value as a separate EnumValue entity.
+
+  - name: Table
+    definition: >-
+      A database table or view. The entity name MUST be the verbatim table
+      name exactly as it appears in the database (e.g. "maintenance_claims",
+      "inverter_readings"). Include schema prefix if present (e.g.
+      "analytics.warranty_events"). Look for: what real-world entity each
+      table represents, whether it is a fact table (time-series with
+      snapshot keys) or a dimension table (slowly changing), its primary
+      key, its grain (what one row represents — e.g. 'one row per customer
+      per month'), and which other tables it joins to. For fact tables,
+      note the temporal key column used to get the latest record per group.
+      Getting grain wrong causes silent aggregation errors.
+
+  - name: Condition
+    definition: >-
+      A named filter, classification rule, or data scoping pattern. Look
+      for: threshold-based classifications (e.g. 'high risk' = warrclaims
+      > 2), status filters (e.g. WHERE state = 'active'), temporal scoping
+      patterns (e.g. 'latest record per entity' via MAX(timestamp)),
+      NULL-handling rules, and any domain-specific row selection logic.
+      Capture the exact SQL WHERE clause or CTE pattern.
+
+  - name: Formula
+    definition: >-
+      A reusable SQL expression that may appear inside multiple metrics or
+      queries. Look for: CTE patterns for dedup or aggregation, CASE
+      expressions for bucketing, type-cast patterns for text-stored
+      numerics, JSON field access paths, and multi-step derivations where
+      one formula feeds another. Capture the full SQL expression, not a
+      simplified version. A formula is a building block; a metric is the
+      named business measure it helps compute.
+
+  - name: JoinPath
+    definition: >-
+      A specific join condition between two tables, carrying the exact ON
+      clause and any required WHERE filters. Look for: foreign key
+      relationships, bridge/link tables that connect two domain tables,
+      snapshot-key joins (fact table key = dimension table snapshot key),
+      and multi-hop join chains needed to connect distant tables. Each
+      JoinPath must name both tables and the full join predicate including
+      join type (INNER, LEFT, etc.).
+
+  - name: Term
+    definition: >-
+      A domain-specific term, abbreviation, or colloquial phrase that maps
+      to a technical entity. Look for: acronyms (MTBF, MTTR, ADR),
+      informal names users would say ('downtime score', 'juice to the
+      grid'), column name abbreviations (warrstate = warranty state), and
+      jargon that a newcomer wouldn't understand.
+
+  - name: EnumValue
+    definition: >-
+      A specific valid value for a coded or enumerated column. The entity
+      name MUST be the exact value as stored in the database (e.g.
+      "active", "residential", "pending_review"). Look for: status codes,
+      category labels, boolean flags, grade levels, type discriminators,
+      and any column where only certain values are meaningful. The
+      definition should map the database value to its human-readable
+      meaning.
+
+  - name: DataSource
+    definition: >-
+      A database, schema, catalog, or connection target that hosts tables.
+      The entity name MUST be the verbatim database or schema identifier
+      (e.g. "analytics", "public", "warehouse.prod"). Look for: database
+      names, schema qualifiers (e.g. analytics.public.table_name),
+      connection identifiers, and environment distinctions (prod vs
+      staging). Essential when queries must reference fully-qualified
+      table names or cross-database joins.
+
+# ──────────────────────────────────────────────────────────────────────
+# Edge Types (owl:ObjectProperty)
+# ──────────────────────────────────────────────────────────────────────
+
+edgeTypes:
+  - name: usesColumn
+    definition: This entity references or reads from this column
+    from: [Metric, Condition, Formula]
+    to: [Column]
+
+  - name: computedVia
+    definition: This metric is calculated using this formula
+    from: [Metric]
+    to: [Formula]
+
+  - name: filteredBy
+    definition: This entity applies a filter or uses a specific condition or value
+    from: [Metric, Condition]
+    to: [Column, EnumValue]
+
+  - name: belongsTo
+    definition: This column belongs to this table
+    from: [Column]
+    to: [Table]
+
+  - name: connectsTable
+    definition: This join path connects these tables via a specific join condition
+    from: [JoinPath]
+    to: [Table]
+
+  - name: aliasOf
+    definition: This term is an informal name or synonym for this entity
+    from: [Term]
+    to: [Metric, Condition, Column, EnumValue]
+
+  - name: dependsOn
+    definition: This metric or formula requires another metric or column as input
+    from: [Metric, Formula]
+    to: [Metric, Column]
+
+  - name: hasValue
+    definition: This column accepts this specific enumerated value
+    from: [Column]
+    to: [EnumValue]
+
+  - name: hostedIn
+    definition: This table lives in this database or schema
+    from: [Table]
+    to: [DataSource]
+
+  - name: associatedWith
+    definition: These entities are meaningfully related but don't have a more specific relationship
+    from: [Metric, Column, Table, Condition, Formula, JoinPath, Term, EnumValue, DataSource]
+    to: [Metric, Column, Table, Condition, Formula, JoinPath, Term, EnumValue, DataSource]
+
+# ──────────────────────────────────────────────────────────────────────
+# Metadata Fields (sh:PropertyShape)
+# ──────────────────────────────────────────────────────────────────────
+
+metadataFields:
+  - name: name
+    type: string
+    required: true
+    description: Short canonical label, 1-6 words
+    promptHint: |-
+      name: short canonical label, 1-6 words. NEVER use a sentence as the name.
+
+  - name: definition
+    type: string
+    required: true
+    description: "Fact-dense summary: what it is, known values/instances, how it relates to other entities, and how it is used"
+    promptHint: |-
+      definition: Fact-dense summary (2-4 sentences). State what the entity IS, then list concrete facts from the document: known values or instances, relationships to other entities, thresholds, how it is measured or computed. NO generic dictionary definitions — every sentence must add a fact a newcomer couldn't guess.
+
+  - name: aliases
+    type: string[]
+    required: true
+    description: Search phrases including informal synonyms, abbreviations, question fragments
+    promptHint: |-
+      aliases: 5-10 search phrases including informal synonyms, abbreviations, question fragments.
+        Think about how a non-expert would ask about this.
+
+  - name: domain
+    type: string
+    required: false
+    description: Specific domain slug (e.g. solar-operations)
+    promptHint: |-
+      domain: specific domain slug (e.g. "product-feedback", "solar-operations")
+
+  - name: columns
+    type: string[]
+    required: false
+    hintField: true
+    description: Exact table.column references if mentioned
+    promptHint: |-
+      columns: exact table.column references if mentioned (omit if not in the document)
+
+  - name: formula
+    type: string
+    required: false
+    hintField: true
+    description: Verbatim SQL expression or calculation formula from the document
+    promptHint: |-
+      formula: if the document contains a SQL expression (SELECT, column references, JSONB paths, etc.), copy it VERBATIM — do not paraphrase into math notation. If only a math formula is given, copy that exactly. Omit if not in the document.
+
+  - name: filters
+    type: string[]
+    required: false
+    hintField: true
+    description: Verbatim SQL WHERE conditions from the document
+    promptHint: |-
+      filters: if the document contains SQL WHERE conditions, copy them VERBATIM (e.g. "LOWER(mc.field ->> 'key') = 'value'"). Do not paraphrase. Omit if not in the document.
+
+  - name: thresholds
+    type: string[]
+    required: false
+    hintField: true
+    description: Numeric or categorical cutoffs if mentioned
+    promptHint: |-
+      thresholds: numeric or categorical cutoffs if mentioned (omit if not in the document)
+
+  - name: tables
+    type: string[]
+    required: false
+    hintField: true
+    description: All tables involved if mentioned
+    promptHint: |-
+      tables: all tables involved if mentioned (omit if not in the document)
+
+  - name: tags
+    type: object
+    required: false
+    description: Additional use-case-specific metadata fields
+
+# ──────────────────────────────────────────────────────────────────────
+# Skills (ce:Skill — graph-aware retrieval plans)
+# ──────────────────────────────────────────────────────────────────────
+
+skills:
+  - name: text-to-sql
+    description: >-
+      Traverse the knowledge graph from a matched entity to collect
+      tables, columns, joins, filters, and formulas needed to write
+      a correct SQL query
+    trigger: text-to-sql
+    entryTypes: [Metric, Column, Table, Condition, Formula, JoinPath, EnumValue]
+    assemblyRule: sql-context
+    traversalPaths:
+      - edgeType: usesColumn
+        direction: outgoing
+        targetTypes: [Column]
+        label: columns
+        depth: 1
+
+      - edgeType: belongsTo
+        direction: outgoing
+        targetTypes: [Table]
+        label: tables
+        sourceLabel: columns
+        depth: 1
+
+      - edgeType: connectsTable
+        direction: incoming
+        targetTypes: [JoinPath]
+        label: join_paths
+        sourceLabel: tables
+        depth: 1
+
+      - edgeType: computedVia
+        direction: outgoing
+        targetTypes: [Formula]
+        label: formulas
+        depth: 1
+
+      - edgeType: filteredBy
+        direction: outgoing
+        targetTypes: [Column, EnumValue]
+        label: filters
+        depth: 1
+
+      - edgeType: dependsOn
+        direction: outgoing
+        targetTypes: [Metric, Column]
+        label: dependencies
+        depth: 1
+
+# ──────────────────────────────────────────────────────────────────────
+# Extraction Rules (appended to extraction prompt)
+# ──────────────────────────────────────────────────────────────────────
+
+extractionRules: |-
+  - SQL metadata (columns, formula, filters, thresholds, tables): extract ONLY what the
+    document explicitly states. Do not guess. Omit fields with no data.
+  - If the document is a database schema, DDL, or column dictionary: each column with a
+    domain-meaningful name IS an entity. Extract it with the column reference in "columns"
+    and the table in "tables". The definition should describe what the column measures or stores.
+    Similarly, each table is an entity — extract it with its purpose as the definition.

@@ -1,0 +1,13 @@
+[project]
+name = "bird-interact-eval"
+version = "1.0.0"
+description = "Vendored BIRD-Interact evaluator (eval_commit: 451fe2c)"
+requires-python = ">=3.10,<3.11"
+dependencies = [
+  "sqlglot==26.16.4",
+  "psycopg2-binary==2.9.9",
+]
+
+[build-system]
+requires = ["setuptools>=42"]
+build-backend = "setuptools.build_meta"

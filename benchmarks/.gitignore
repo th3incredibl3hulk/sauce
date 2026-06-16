@@ -1,0 +1,6 @@
+# External benchmark datasets are fetched at runtime — not committed.
+external/
+
+# Benchmark dataset payloads (large; fetch or generate locally).
+**/dataset/
+**/datasets/

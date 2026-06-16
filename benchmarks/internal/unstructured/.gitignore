@@ -1,0 +1,6 @@
+# Context files are large and regeneratable — download on demand
+context/
+datasets/*/context/
+datasets/*/pdfs/
+datasets/*/.raw/
+__pycache__/

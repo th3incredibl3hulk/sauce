@@ -1,0 +1,387 @@
+# ============================================================================
+# Context Engine Application Profile
+# Version 0.1.0
+# ============================================================================
+#
+# A bridging ontology defining a scoped vocabulary (ce:) for the Enterprise
+# Context Engine, aligned to upstream standards:
+#
+#   SKOS      — concepts, labels, hierarchy
+#   DCTerms   — bibliographic metadata, references, modified dates
+#   FOAF      — documents
+#   OWL       — class-level reasoning
+#   PROV-O    — provenance
+#   SHACL     — shape validation
+#
+# Consumers reason over ce: terms; federated consumers recover standard
+# semantics through the owl:equivalentProperty, rdfs:subClassOf, and
+# rdfs:subPropertyOf axioms declared below.
+#
+# Pattern: "application profile" in the Dublin Core tradition, "bridging
+# ontology" more broadly. The approach is standard (DCAT, PROV-O,
+# Schema.org, FIBO, RO-Crate).
+#
+# Canonical file at .ce/ontology.ttl in the ontology repo.
+# Generate .ce/context.jsonld as a projection of this file.
+#
+# ============================================================================
+
+@prefix ce:      <https://schema.collibra.com/ce/v1#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos:    <http://www.w3.org/2004/02/skos/core#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix foaf:    <http://xmlns.com/foaf/0.1/> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix sh:      <http://www.w3.org/ns/shacl#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+
+# ============================================================================
+# Ontology metadata
+# ============================================================================
+
+<https://schema.collibra.com/ce/v1> a owl:Ontology ;
+    dcterms:title "Context Engine Application Profile" ;
+    dcterms:description "Bridging ontology for the Collibra Enterprise Context Engine. Defines a scoped ce: vocabulary aligned to SKOS, Dublin Core Terms, FOAF, OWL, PROV-O, and SHACL." ;
+    owl:versionInfo "0.1.0" ;
+    dcterms:creator "Collibra Enterprise Context Engine Team" ;
+    dcterms:modified "2026-04-21"^^xsd:date ;
+    owl:imports <http://www.w3.org/2004/02/skos/core> ,
+                <http://purl.org/dc/terms/> ,
+                <http://xmlns.com/foaf/0.1/> ,
+                <http://www.w3.org/ns/prov-o#> .
+
+# ============================================================================
+# CLASSES
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# ce:Note — abstract base for any markdown-file-backed node.
+# ----------------------------------------------------------------------------
+
+ce:Note a owl:Class ;
+    rdfs:label "Note" ;
+    rdfs:comment "Abstract base class for any markdown-file-backed node. Every concrete Context Engine node subclasses this. Not instantiated directly." ;
+    rdfs:subClassOf foaf:Document .
+
+# ----------------------------------------------------------------------------
+# ce:ConceptNote — represents simultaneously a concept (skos:Concept)
+# and the document describing the concept (foaf:Document). The multi-
+# inheritance collapses what would otherwise be two IRIs per file
+# (concept + document linked by foaf:primaryTopic) into a single IRI.
+#
+# DESIGN NOTE: This collapse is a deliberate tradeoff. OWL DL permits
+# multi-inheritance, but published ontologies often split concept from
+# document because of corner cases (notably internationalization: does
+# a French label live on the concept or the document?). The Context
+# Engine's answer is that in its target use case — enterprise ontology
+# and agent retrieval — the concept-document pair is 1:1 at the file
+# level. If future requirements demand splitting, this class can
+# evolve into a concept-document pair with backward-compatible axioms.
+# ----------------------------------------------------------------------------
+
+ce:ConceptNote a owl:Class ;
+    rdfs:label "Concept Note" ;
+    rdfs:comment "A markdown file that represents simultaneously a concept (skos:Concept) and its describing document (foaf:Document). Primary unit of the KNOW pillar." ;
+    rdfs:subClassOf ce:Note ,
+                    skos:Concept ,
+                    foaf:Document .
+
+# ----------------------------------------------------------------------------
+# ce:OntologyClass — class definition carrying required properties,
+# cardinalities, invariants, and governance. SHACL shapes are derived
+# from instances of this class at build time.
+# ----------------------------------------------------------------------------
+
+ce:OntologyClass a owl:Class ;
+    rdfs:label "Ontology Class" ;
+    rdfs:comment "A class definition in the ontology layer. Carries property definitions and invariants; SHACL shapes are generated from instances." ;
+    rdfs:subClassOf ce:Note ,
+                    owl:Class .
+
+# ----------------------------------------------------------------------------
+# ce:AccessNode — retrieval surface for a source system. Declares
+# executable retrieval pointers and HATEOAS-style affordances that
+# are shaped by caller identity at runtime.
+# ----------------------------------------------------------------------------
+
+ce:AccessNode a owl:Class ;
+    rdfs:label "Access Node" ;
+    rdfs:comment "A retrieval surface describing executable access to a source system. Affordances are shaped by caller identity at query time. Primary unit of the ACCESS pillar." ;
+    rdfs:subClassOf ce:Note .
+
+# ----------------------------------------------------------------------------
+# ce:Policy — governance policy referenced by Notes via ce:governedBy.
+# Evaluated at query time against caller identity (typically SpiceDB
+# relationships) to shape available affordances.
+# ----------------------------------------------------------------------------
+
+ce:Policy a owl:Class ;
+    rdfs:label "Policy" ;
+    rdfs:comment "A governance policy. Referenced by Notes via ce:governedBy; evaluated at query time to shape affordances. Primary unit of the PROTECT pillar." ;
+    rdfs:subClassOf ce:Note .
+
+# ----------------------------------------------------------------------------
+# ce:ProcessNote — business process description. Links concepts,
+# classes, and access nodes that participate in a business process.
+# ----------------------------------------------------------------------------
+
+ce:ProcessNote a owl:Class ;
+    rdfs:label "Process Note" ;
+    rdfs:comment "A business process description linking the concepts, classes, and access nodes that participate in the process." ;
+    rdfs:subClassOf ce:Note .
+
+# ----------------------------------------------------------------------------
+# Supporting classes — referenced but not independently file-backed.
+# ----------------------------------------------------------------------------
+
+ce:Action a owl:Class ;
+    rdfs:label "Action" ;
+    rdfs:comment "A HATEOAS-style affordance declared on an AccessNode. Carries input/output schemas, authorization requirements, and rate limits." .
+
+ce:RetrievalPointer a owl:Class ;
+    rdfs:label "Retrieval Pointer" ;
+    rdfs:comment "An executable pointer to a source system: connector identifier, object reference, query interface." .
+
+ce:Steward a owl:Class ;
+    rdfs:label "Steward" ;
+    rdfs:comment "A team or role responsible for maintaining a Note." ;
+    rdfs:subClassOf prov:Agent .
+
+# ============================================================================
+# PROPERTIES — Labels (aliased to SKOS)
+# ============================================================================
+
+ce:prefLabel a owl:DatatypeProperty ;
+    rdfs:label "preferred label" ;
+    rdfs:comment "Preferred display label. Aliased to skos:prefLabel and dcterms:title for consumers in those namespaces." ;
+    owl:equivalentProperty skos:prefLabel ;
+    rdfs:domain ce:Note ;
+    rdfs:range xsd:string .
+
+ce:altLabel a owl:DatatypeProperty ;
+    rdfs:label "alternative label" ;
+    rdfs:comment "Alternative display label. Supports rename-tolerant wikilink resolution: if a wikilink text matches any altLabel, it resolves to this Note." ;
+    owl:equivalentProperty skos:altLabel ;
+    rdfs:domain ce:Note ;
+    rdfs:range xsd:string .
+
+# ============================================================================
+# PROPERTIES — Concept hierarchy (aliased to SKOS)
+# ============================================================================
+
+ce:broader a owl:ObjectProperty ;
+    rdfs:label "broader concept" ;
+    rdfs:comment "The parent concept in a taxonomic hierarchy." ;
+    owl:equivalentProperty skos:broader ;
+    rdfs:domain ce:ConceptNote ;
+    rdfs:range ce:ConceptNote .
+
+ce:narrower a owl:ObjectProperty ;
+    rdfs:label "narrower concept" ;
+    rdfs:comment "A child concept. Inverse of ce:broader." ;
+    owl:equivalentProperty skos:narrower ;
+    owl:inverseOf ce:broader ;
+    rdfs:domain ce:ConceptNote ;
+    rdfs:range ce:ConceptNote .
+
+ce:related a owl:ObjectProperty ;
+    rdfs:label "related concept" ;
+    rdfs:comment "Associative, non-hierarchical link between concepts." ;
+    owl:equivalentProperty skos:related ;
+    rdfs:domain ce:ConceptNote ;
+    rdfs:range ce:ConceptNote .
+
+# ============================================================================
+# PROPERTIES — Bibliographic (aliased to Dublin Core Terms)
+# ============================================================================
+
+ce:references a owl:ObjectProperty ;
+    rdfs:label "references" ;
+    rdfs:comment "External reference: URL, DOI, or citation key." ;
+    owl:equivalentProperty dcterms:references ;
+    rdfs:domain ce:Note .
+
+ce:subject a owl:DatatypeProperty ;
+    rdfs:label "subject tag" ;
+    rdfs:comment "Topical tag describing what the Note is about." ;
+    owl:equivalentProperty dcterms:subject ;
+    rdfs:domain ce:Note ;
+    rdfs:range xsd:string .
+
+ce:modified a owl:DatatypeProperty ;
+    rdfs:label "last modified" ;
+    rdfs:comment "Timestamp of the last modification to this Note." ;
+    owl:equivalentProperty dcterms:modified ;
+    rdfs:domain ce:Note ;
+    rdfs:range xsd:dateTime .
+
+# ============================================================================
+# PROPERTIES — Governance (novel, no upstream equivalent)
+# ============================================================================
+
+ce:governedBy a owl:ObjectProperty ;
+    rdfs:label "governed by" ;
+    rdfs:comment "Policy or policies that govern access and treatment of this Note. Evaluated at query time against caller identity to shape affordances." ;
+    rdfs:domain ce:Note ;
+    rdfs:range ce:Policy .
+
+ce:stewards a owl:ObjectProperty ;
+    rdfs:label "stewards" ;
+    rdfs:comment "Team(s) responsible for the correctness and maintenance of this Note." ;
+    rdfs:domain ce:Note ;
+    rdfs:range ce:Steward .
+
+ce:canonicalSystem a owl:DatatypeProperty ;
+    rdfs:label "canonical system" ;
+    rdfs:comment "System of record for the subject matter this Note describes." ;
+    rdfs:domain ce:Note ;
+    rdfs:range xsd:string .
+
+# ============================================================================
+# PROPERTIES — Retrieval (novel, no upstream equivalent)
+# ============================================================================
+
+ce:retrievalPointer a owl:ObjectProperty ;
+    rdfs:label "retrieval pointer" ;
+    rdfs:comment "Executable pointer to a source system. The Context Engine runtime uses this to dispatch queries." ;
+    rdfs:domain ce:AccessNode ;
+    rdfs:range ce:RetrievalPointer .
+
+ce:affordance a owl:ObjectProperty ;
+    rdfs:label "affordance" ;
+    rdfs:comment "A HATEOAS-style action offered by this AccessNode. Which affordances are served to a given caller depends on the caller's relationships per ce:governedBy policies." ;
+    rdfs:domain ce:AccessNode ;
+    rdfs:range ce:Action .
+
+ce:describes a owl:ObjectProperty ;
+    rdfs:label "describes" ;
+    rdfs:comment "The ConceptNote(s) this AccessNode provides retrieval for." ;
+    rdfs:domain ce:AccessNode ;
+    rdfs:range ce:ConceptNote .
+
+# ============================================================================
+# PROPERTIES — Class structure (novel, OWL-adjacent)
+# ============================================================================
+
+ce:classOf a owl:ObjectProperty ;
+    rdfs:label "class of" ;
+    rdfs:comment "Parent-class relationship between OntologyClasses. Analogous to rdfs:subClassOf but scoped to ce:OntologyClass instances. Kept separate from rdfs:subClassOf so that ontology-layer hierarchy is explicitly distinguishable from OWL's general subclass relation." ;
+    rdfs:domain ce:OntologyClass ;
+    rdfs:range ce:OntologyClass .
+
+ce:describesConcept a owl:ObjectProperty ;
+    rdfs:label "describes concept" ;
+    rdfs:comment "Links an OntologyClass to the ConceptNote it formalizes." ;
+    rdfs:domain ce:OntologyClass ;
+    rdfs:range ce:ConceptNote .
+
+ce:instanceOfClass a owl:ObjectProperty ;
+    rdfs:label "instance of class" ;
+    rdfs:comment "Declares that a Node is an instance of a given OntologyClass. SHACL shapes generated from the OntologyClass are validated against the instance." ;
+    rdfs:range ce:OntologyClass .
+
+# ============================================================================
+# PROPERTIES — Provenance (novel, aligned with PROV-O)
+# ============================================================================
+
+ce:sourceFile a owl:DatatypeProperty ;
+    rdfs:label "source file" ;
+    rdfs:comment "Repository-relative path to the markdown file that this Note is projected from." ;
+    rdfs:domain ce:Note ;
+    rdfs:range xsd:string .
+
+ce:commitSha a owl:DatatypeProperty ;
+    rdfs:label "commit SHA" ;
+    rdfs:comment "Git commit SHA of the last modification to the source file." ;
+    rdfs:domain ce:Note ;
+    rdfs:range xsd:string .
+
+ce:assertedBy a owl:ObjectProperty ;
+    rdfs:label "asserted by" ;
+    rdfs:comment "SPIFFE identity (or other verifiable principal) of the committer. The attribution can be cryptographically verified via gitsign + Rekor." ;
+    rdfs:domain ce:Note ;
+    rdfs:subPropertyOf prov:wasAttributedTo .
+
+# ============================================================================
+# SHACL SHAPES — runtime validation
+# ============================================================================
+#
+# These shapes are evaluated against the derived graph at commit time.
+# Violations block the PR. Additional per-class shapes are generated
+# from instances of ce:OntologyClass at build time via the tooling
+# described in the project's .ce/build-shapes.md.
+# ============================================================================
+
+ce:NoteShape a sh:NodeShape ;
+    sh:targetClass ce:Note ;
+    sh:property [
+        sh:path ce:prefLabel ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:name "preferred label is required and singular" ;
+    ] ;
+    sh:property [
+        sh:path ce:sourceFile ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:name "source file path is required" ;
+    ] ;
+    sh:property [
+        sh:path ce:commitSha ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:name "commit SHA is singular when present" ;
+    ] .
+
+ce:ConceptNoteShape a sh:NodeShape ;
+    sh:targetClass ce:ConceptNote ;
+    sh:property [
+        sh:path ce:broader ;
+        sh:class ce:ConceptNote ;
+        sh:name "broader must reference a ConceptNote" ;
+    ] ;
+    sh:property [
+        sh:path ce:narrower ;
+        sh:class ce:ConceptNote ;
+        sh:name "narrower must reference a ConceptNote" ;
+    ] .
+
+ce:AccessNodeShape a sh:NodeShape ;
+    sh:targetClass ce:AccessNode ;
+    sh:property [
+        sh:path ce:retrievalPointer ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class ce:RetrievalPointer ;
+        sh:name "retrieval pointer is required" ;
+    ] ;
+    sh:property [
+        sh:path ce:governedBy ;
+        sh:minCount 1 ;
+        sh:class ce:Policy ;
+        sh:name "at least one governing policy is required" ;
+    ] ;
+    sh:property [
+        sh:path ce:describes ;
+        sh:minCount 1 ;
+        sh:class ce:ConceptNote ;
+        sh:name "must describe at least one concept" ;
+    ] .
+
+ce:OntologyClassShape a sh:NodeShape ;
+    sh:targetClass ce:OntologyClass ;
+    sh:property [
+        sh:path ce:describesConcept ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class ce:ConceptNote ;
+        sh:name "must link to exactly one describing concept" ;
+    ] .
+
+# ============================================================================
+# END
+# ============================================================================

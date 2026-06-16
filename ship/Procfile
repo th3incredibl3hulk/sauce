@@ -1,0 +1,14 @@
+brain: make -C brain run
+embed: python3 ../poc/graph/embed/embed.py
+# macOS-only env vars below sidestep two fork-time crashes that don't
+# affect Linux containers (Dockerfile.finch). Applied to both bird and
+# worker since both fork Ruby processes:
+#   OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES — Objective-C runtime crash
+#   PGGSSENCMODE=disable                   — libpq GSSAPI segfault on
+#                                            connect_start in forked workers
+bird: OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES PGGSSENCMODE=disable make -C bird run
+worker: OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES PGGSSENCMODE=disable make -C bird worker
+# Tailwind compiles into bird/app/assets/builds/. Without this watcher,
+# Propshaft 500s every page with "asset 'tailwind.css' not found in the
+# load path" on a fresh `make up`.
+css: make -C bird css

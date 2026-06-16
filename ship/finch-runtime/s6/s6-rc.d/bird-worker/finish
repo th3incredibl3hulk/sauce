@@ -1,0 +1,6 @@
+#!/command/with-contenv bash
+# Backoff between bird-worker restarts. s6 has no built-in backoff for longruns;
+# without this a crashlooping worker (bad config, missing env, unhandled job error)
+# pegs CPU and floods logs. 2s is short enough to not delay graceful restarts
+# noticeably, long enough to be visible if scrolling logs.
+sleep 2

@@ -1,0 +1,9 @@
+required_roles:
+  retrieval:
+    description: "A tool that retrieves knowledge base items by query"
+    required_output_fields:
+      - knowledge_id_field
+
+# Allows the sentinel engine (tool_name: "__none__") to run without a retrieval role.
+# In noop mode the kb_oracle sidecar provides KB access instead of an engine-side tool.
+allow_noop_baseline: true

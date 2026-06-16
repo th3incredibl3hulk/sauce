@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: finch
+      POSTGRES_PASSWORD: finch
+      POSTGRES_DB: postgres
+      # pg18 changed the default data layout. Pin PGDATA so the named
+      # volume mount at /var/lib/postgresql/data stays the canonical path.
+      PGDATA: /var/lib/postgresql/data/pgdata
+      # bird_app password — read by /docker-entrypoint-initdb.d/00-init.sh
+      # and forwarded to init-db.sql as --variable=BIRD_APP_PASSWORD. The
+      # init-db.sql script aborts loudly if this variable is not provided.
+      BIRD_APP_PASSWORD: bird_app
+    ports:
+      - "5432:5432"
+    volumes:
+      - finch_pg_data:/var/lib/postgresql/data
+      # Mount the .sh wrapper into the entrypoint dir (the postgres image
+      # exec's *.sh); mount the .sql OUTSIDE the entrypoint dir so the
+      # image does NOT also pipe it to psql without --variable (which
+      # would hit the loud-fail guard in init-db.sql).
+      - ./init-db.sh:/docker-entrypoint-initdb.d/00-init.sh:ro
+      - ./init-db.sql:/opt/bird/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finch -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  finch_pg_data:

@@ -1,0 +1,28 @@
+{
+  "mcpServers": {
+    "finch-explore": {
+      "command": "{{NPX_PATH}}",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "{{BIRD_URL}}/mcp/explore/{{PROJECT_ID}}",
+        "--header",
+        "Authorization: Bearer {{ACCESS_TOKEN}}",
+        "--header",
+        "X-Finch-Tenant: {{TENANT_ID}}"
+      ]
+    },
+    "finch-admin": {
+      "command": "{{NPX_PATH}}",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "{{BIRD_URL}}/mcp/admin/{{PROJECT_ID}}",
+        "--header",
+        "Authorization: Bearer {{ACCESS_TOKEN}}",
+        "--header",
+        "X-Finch-Tenant: {{TENANT_ID}}"
+      ]
+    }
+  }
+}

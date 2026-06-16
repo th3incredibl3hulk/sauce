@@ -1,0 +1,74 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "tasting:v1:run_report",
+  "title": "RunReport",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "run_id",
+    "timestamp",
+    "benchmark",
+    "slice",
+    "tasks_requested",
+    "tasks_completed",
+    "tasks_errored",
+    "engine_declaration",
+    "infra_state_hash",
+    "aggregate",
+    "variance_declaration",
+    "artifacts"
+  ],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "run_id": { "type": "string" },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "benchmark": { "type": "string" },
+    "slice": { "type": "string" },
+    "tasks_requested": { "type": "integer" },
+    "tasks_completed": { "type": "integer" },
+    "tasks_errored": { "type": "integer" },
+    "engine_declaration": {
+      "type": "object",
+      "description": "Full copy of tasting.engine.yaml at run time"
+    },
+    "infra_state_hash": { "type": "string" },
+    "runtime": {
+      "type": "object",
+      "description": "Reproducibility metadata for the agent loop",
+      "properties": {
+        "model_id": { "type": "string" },
+        "input_per_mtoken_usd": { "type": "number" },
+        "output_per_mtoken_usd": { "type": "number" }
+      }
+    },
+    "aggregate": {
+      "type": "object",
+      "required": ["benchmark_scores", "tasting_scores"],
+      "properties": {
+        "benchmark_scores": {
+          "type": "object",
+          "additionalProperties": { "type": "number" }
+        },
+        "tasting_scores": {
+          "type": "object",
+          "additionalProperties": { "type": "number" }
+        }
+      }
+    },
+    "variance_declaration": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "enum": ["deterministic", "stochastic"]
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "required": ["verdicts", "traces"],
+      "properties": {
+        "verdicts": { "type": "string" },
+        "traces": { "type": "string" }
+      }
+    }
+  }
+}

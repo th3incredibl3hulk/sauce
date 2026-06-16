@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "context-engine": {
+      "command": "/Users/leonardplatzer/Documents/context/sauce/poc/graph/bin/server",
+      "args": ["--mcp"],
+      "env": {
+        "CE_DATABASE_URL": "postgres://ce:ce@localhost:5432/ce?sslmode=disable",
+        "CE_EMBEDDING_ENABLED": "true",
+        "CE_EMBEDDING_URL": "http://127.0.0.1:8081",
+        "CE_SEARCH_MODE": "hybrid",
+        "CE_LOG_LEVEL": "error"
+      }
+    }
+  }
+}

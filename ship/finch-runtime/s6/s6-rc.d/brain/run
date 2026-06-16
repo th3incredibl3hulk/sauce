@@ -1,0 +1,3 @@
+#!/command/with-contenv bash
+exec 2>&1
+exec s6-setuidgid finch /usr/local/bin/brain serve

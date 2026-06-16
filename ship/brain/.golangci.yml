@@ -1,0 +1,11 @@
+version: "2"
+
+# Brain lint config. Production code stays strict; test files get the
+# standard errcheck exclusion for deferred Close() and io.Copy(io.Discard, …)
+# patterns, which are community-accepted in test scaffolding.
+linters:
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - errcheck

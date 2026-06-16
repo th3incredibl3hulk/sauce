@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ce
+      POSTGRES_PASSWORD: ce
+      POSTGRES_DB: ce
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./internal/store/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ce"]
+      interval: 2s
+      timeout: 5s
+      retries: 10
+
+  embed-sidecar:
+    build: ./sidecar
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/health"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+
+  bird-postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: bird
+      POSTGRES_PASSWORD: bird
+      POSTGRES_DB: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - birddata:/var/lib/postgresql/data
+    profiles: [bird]
+
+volumes:
+  pgdata:
+  oxidata:
+  birddata:

@@ -1,0 +1,13 @@
+engine:
+  name: "brain"
+  version: "1.0.0"
+  mcp_server_url: "http://127.0.0.1:5200/mcp/explore/fb9bc8aa-70e7-41ef-b283-2bdaea34f8a9"
+  mcp_headers:
+    X-Finch-Tenant: "${X_FINCH_TENANT}"
+  mcp_auth:
+    kind: bearer
+    token: "${BRAIN_BEARER_TOKEN}"
+  tools:
+    retrieval:
+      tool_name: "search_context"
+      knowledge_id_field: "results[*].source_document.body.id"

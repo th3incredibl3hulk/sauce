@@ -1,0 +1,6 @@
+# Compiled eval binary
+eval
+
+# Run results
+structured/results/
+unstructured/results/

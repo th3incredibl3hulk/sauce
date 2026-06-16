@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=42"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tasting"
+version = "1.0.0"
+description = "Benchmark platform — specify, run, and compare MCP-engine evals."
+requires-python = ">=3.11"
+dependencies = [
+    "pyyaml>=6.0",
+    "jsonschema>=4.20",
+    "jmespath>=1.0",
+    "requests>=2.31",
+    "anthropic>=0.40",
+    "typer[rich]>=0.12",
+    "questionary>=2.0",
+]
+
+[project.optional-dependencies]
+dev       = ["pytest>=7", "pytest-cov"]
+db        = ["psycopg2-binary>=2.9"]
+agent-sdk = ["claude-agent-sdk>=0.2"]
+all = [
+    "psycopg2-binary>=2.9",
+    "pytest>=7",
+    "pytest-cov",
+    "claude-agent-sdk>=0.2",
+]
+# explicit list so new V0-shaped dirs can't sneak back in via glob
+
+[project.scripts]
+tasting = "tasting.core.cli:main"
+
+[tool.setuptools.packages.find]
+where = [".."]
+include = [
+    "tasting",
+    "tasting.core*",
+    "tasting.benchmarks*",
+    "tasting.schemas*",
+    "tasting.examples*",
+    "tasting.engines*",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]

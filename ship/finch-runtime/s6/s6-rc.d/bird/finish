@@ -1,0 +1,6 @@
+#!/command/with-contenv bash
+# Backoff between Bird restarts. s6 has no built-in backoff for longruns;
+# without this a crashlooping Bird (bad config, missing env, first-request
+# raise) pegs CPU and floods logs. 2s is short enough to not delay graceful
+# restarts noticeably, long enough to be visible if scrolling logs.
+sleep 2

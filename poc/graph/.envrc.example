@@ -1,0 +1,12 @@
+# Copy to .envrc and fill in values, then run: direnv allow
+#
+# direnv (https://direnv.net) auto-loads this file when you cd into this directory.
+# Install: brew install direnv  (then add hook to your shell — see direnv docs)
+
+# ── LLM (required for curate / concept extraction) ────────────────────────────
+export ANTHROPIC_API_KEY=""           # Anthropic API key — https://console.anthropic.com
+# export CE_LLM_MODEL="claude-haiku-4-5-20251001"  # override default model
+
+# ── Demo convenience ───────────────────────────────────────────────────────────
+# export CE_SERVER="http://localhost:9090"  # Docker stack (make restart-clean)
+# export CE_SERVER="http://localhost:8080"  # Local dev (make dev)

@@ -1,0 +1,5 @@
+# Consolidated requirements for scripts/bench/
+# HotpotQA and WixQA require the HuggingFace datasets library.
+# HERB uses urllib.request (Python stdlib) — no third-party deps needed.
+# Python >= 3.9 required.
+datasets>=3.0.0

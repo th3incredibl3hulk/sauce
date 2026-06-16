@@ -1,0 +1,436 @@
+// ============================================================================
+// CONTEXT ENGINE API — v3
+// Three-layer surface: Search → Resolve → Execute
+//
+// Design shifts from v2:
+//   - NL parsing removed from engine. Engine is deterministic.
+//   - No lens taxonomy. "Next" directions are computed from live graph edges.
+//   - Search endpoint added with structured semantics.
+//   - Agent's LLM does intent reasoning; engine does graph traversal +
+//     affordance assembly + policy filtering.
+//
+// ============================================================================
+
+
+// ============================================================================
+// LAYER 1: SEARCH — structured concept discovery
+// ============================================================================
+//
+// The agent's LLM converts the human's question into a structured search.
+// Human says: "What's driving churn in the enterprise segment?"
+// Agent reasons: I need to find a churn-related metric, probably in a
+//   revenue or retention domain, and I'm interested in segmentation.
+// Agent calls:
+//
+//   POST /search
+//   {
+//     "q": "customer churn",
+//     "filters": {
+//       "domain": "revenue-operations",
+//       "type": "BusinessMetric"
+//     },
+//     "limit": 5
+//   }
+//
+// The engine returns matching concepts with enough metadata to pick one,
+// plus each result's available directions (so the agent can choose not
+// just WHICH concept but WHERE to enter it).
+
+{
+  "@context": "https://engine.collibra.com/vocab/v1",
+  "@type": "SearchResult",
+
+  "properties": {
+    "query": "customer churn",
+    "filters": { "domain": "revenue-operations", "type": "BusinessMetric" },
+    "totalResults": 3
+  },
+
+  "results": [
+    {
+      "@id": "/concepts/customer-churn-rate",
+      "@type": "BusinessMetric",
+      "name": "Customer Churn Rate",
+      "definition": "The percentage of customers who discontinue their subscription within a given period...",
+      "domain": "Revenue Operations",
+      "status": "Certified",
+
+      // Trustworthiness of fact/definition. Partially derived from graph edges and refined from inference at runtime given the consumer's intent.
+      "score": 0.94,
+      "links": {
+        "self": { "href": "/concepts/customer-churn-rate" }
+      },
+      "directions": [
+        { "rel": "current-value", "href": "/concepts/customer-churn-rate", "title": "Get definition and current value", "score": 0.95 },
+        { "rel": "trend", "href": "/concepts/customer-churn-rate/trend", "title": "Historical trend analysis", "score": 0.93 },
+        { "rel": "segments", "href": "/concepts/customer-churn-rate/segments", "title": "Breakdown by customer segment", "score": 0.92 },
+        { "rel": "drivers", "href": "/concepts/customer-churn-rate/drivers", "title": "Engagement and behavioral correlates", "score": 0.91 }
+      ]
+    },
+    {
+      "@id": "/concepts/logo-churn-rate",
+      "@type": "BusinessMetric",
+      "name": "Logo Churn Rate",
+      "definition": "The percentage of distinct customer accounts (logos) lost in a period, regardless of revenue impact...",
+      "domain": "Revenue Operations",
+      "status": "Certified",
+      "score": 0.91,
+      "links": {
+        "self": { "href": "/concepts/logo-churn-rate" }
+      },
+      "directions": [
+        { "rel": "current-value", "href": "/concepts/logo-churn-rate", "title": "Get definition and current value", "score": 0.92 },
+        { "rel": "trend", "href": "/concepts/logo-churn-rate/trend", "title": "Historical trend analysis", "score": 0.90 },
+        { "rel": "segments", "href": "/concepts/logo-churn-rate/segments", "title": "Breakdown by customer segment", "score": 0.89 }
+      ]
+    },
+    {
+      "@id": "/concepts/revenue-churn-rate",
+      "@type": "BusinessMetric",
+      "name": "Revenue Churn Rate",
+      "definition": "The percentage of recurring revenue lost from existing customers in a period, including downgrades...",
+      "domain": "Revenue Operations",
+      "status": "Draft",
+      "score": 0.78,
+      "links": {
+        "self": { "href": "/concepts/revenue-churn-rate" }
+      },
+      "directions": [
+        { "rel": "current-value", "href": "/concepts/revenue-churn-rate", "title": "Get definition and current value", "score": 0.80 },
+        { "rel": "trend", "href": "/concepts/revenue-churn-rate/trend", "title": "Historical trend analysis", "score": 0.76 }
+      ]
+    }
+  ],
+
+  "next": [
+    {
+      "rel": "broaden",
+      "title": "Search across all domains",
+      "href": "/search?q=customer+churn&limit=10",
+      "description": "Remove domain filter to see churn metrics in other domains"
+    },
+    {
+      "rel": "related-domain",
+      "title": "Explore Revenue Operations domain",
+      "href": "/domains/revenue-operations",
+      "description": "Browse all metrics and concepts in this domain"
+    }
+  ]
+}
+
+
+// ============================================================================
+// KEY OBSERVATION: Search results carry "directions" per concept
+// ============================================================================
+//
+// The agent sees that "Customer Churn Rate" has four directions
+// (current-value, trend, segments, drivers) while "Revenue Churn Rate"
+// only has two (current-value, trend). This tells the agent — before
+// it even opens the concept — that customer churn rate has richer
+// data backing. The agent can choose to enter the concept at the
+// "segments" direction directly, skipping the discovery step entirely.
+//
+// These directions are NOT a taxonomy. They're computed from the
+// graph. "Customer Churn Rate" has a segments direction because it
+// has segment dimension edges in the graph. "Revenue Churn Rate"
+// doesn't because nobody has connected segment data to it yet.
+// If someone adds segment data to revenue churn tomorrow, the
+// segments direction appears in search results automatically.
+//
+// "Logo Churn Rate" has no "drivers" direction because there's no
+// engagement correlation data connected to it. Three results, three
+// different capability profiles, all derived from graph structure.
+
+
+// ============================================================================
+// LAYER 2: RESOLVE — concept with graph-derived affordances
+// ============================================================================
+//
+// The agent decides Customer Churn Rate is the right concept and
+// enters it at the "segments" direction:
+//
+//   GET /concepts/customer-churn-rate/segments
+//
+// This URL is stable (it's a subresource of the concept) but its
+// content is dynamic — it reflects whatever segment dimensions are
+// currently connected in the graph.
+
+{
+  "@context": "https://engine.collibra.com/vocab/v1",
+  "@id": "/concepts/customer-churn-rate",
+  "@type": "BusinessMetric",
+  "direction": "segments",
+
+  "properties": {
+    "name": "Customer Churn Rate",
+    "definition": "The percentage of customers who discontinue their subscription within a given period, calculated as (churned customers / total customers at period start) × 100. Excludes trial accounts and internal test tenants.",
+    "status": "Certified",
+    "freshness": "2026-04-01T06:00:00Z"
+  },
+
+  "context": {
+    "availableDimensions": [
+      {
+        "name": "plan_tier",
+        "source": "billing.subscription_events",
+        "completeness": 1.0,
+        "values": ["free", "starter", "professional", "enterprise"]
+      },
+      {
+        "name": "region",
+        "source": "billing.subscription_events",
+        "completeness": 0.97,
+        "values": ["north_america", "emea", "apac", "latam"]
+      },
+      {
+        "name": "company_size",
+        "source": "clearbit_enrichment.company_profiles",
+        "completeness": 0.89,
+        "values": ["smb", "mid_market", "enterprise"]
+      },
+      {
+        "name": "industry",
+        "source": "clearbit_enrichment.company_profiles",
+        "completeness": 0.84
+      }
+    ]
+  },
+
+  "links": {
+    "self": { "href": "/concepts/customer-churn-rate/segments" },
+    "concept": { "href": "/concepts/customer-churn-rate", "title": "Customer Churn Rate overview" },
+    "domain": { "href": "/domains/revenue-operations", "title": "Revenue Operations" }
+  },
+
+  "actions": [
+    {
+      "name": "get-by-segment",
+      "title": "Get Churn by Segment",
+      "kind": "query",
+      "method": "POST",
+      "href": "/execute/customer-churn-rate/segment",
+      "target": "segmentBreakdown",
+      "fields": [
+        { "name": "segmentBy", "type": "enum", "options": ["plan_tier", "region", "company_size", "industry"] },
+        { "name": "period", "type": "enum", "options": ["monthly", "quarterly"], "default": "quarterly" },
+        { "name": "topN", "type": "integer", "default": 10 }
+      ]
+    },
+    {
+      "name": "compare-segments",
+      "title": "Compare Two Segments",
+      "kind": "query",
+      "method": "POST",
+      "href": "/execute/customer-churn-rate/segment-compare",
+      "target": "segmentBreakdown",
+      "fields": [
+        { "name": "segmentBy", "type": "enum", "options": ["plan_tier", "region", "company_size", "industry"] },
+        { "name": "segmentA", "type": "text" },
+        { "name": "segmentB", "type": "text" },
+        { "name": "period", "type": "enum", "options": ["monthly", "quarterly"], "default": "quarterly" }
+      ]
+    }
+  ],
+
+  "next": [
+    {
+      "rel": "trend",
+      "title": "View historical trend",
+      "href": "/concepts/customer-churn-rate/trend",
+      "description": "Churn rate over time at various granularities"
+    },
+    {
+      "rel": "drivers",
+      "title": "Explore drivers of churn",
+      "href": "/concepts/customer-churn-rate/drivers",
+      "description": "Engagement signals, support patterns, and correlated factors"
+    },
+    {
+      "rel": "operational",
+      "title": "Data pipeline and quality details",
+      "href": "/concepts/customer-churn-rate/operational",
+      "description": "Source schema, computation pipeline, quality rules, lineage"
+    },
+    {
+      "rel": "governance",
+      "title": "Governance and compliance",
+      "href": "/concepts/customer-churn-rate/governance",
+      "description": "Certification, policies, access log, retention"
+    },
+    {
+      "rel": "related",
+      "title": "Related: Enterprise Churn Rate",
+      "href": "/concepts/enterprise-churn-rate",
+      "description": "Pre-filtered churn metric for enterprise segment only"
+    }
+  ]
+}
+
+
+// ============================================================================
+// LAYER 3: EXECUTE — governed result with contextual next steps
+// ============================================================================
+//
+// Agent executes:
+//
+//   POST /execute/customer-churn-rate/segment
+//   { "segmentBy": "plan_tier", "period": "quarterly", "topN": 5 }
+//
+// Result carries data + provenance + contextual next steps computed
+// from the result content and the graph.
+
+{
+  "@context": "https://engine.collibra.com/vocab/v1",
+  "@type": "GovernedResult",
+
+  "properties": {
+    "concept": "Customer Churn Rate",
+    "executedAction": "get-by-segment",
+    "parameters": { "segmentBy": "plan_tier", "period": "quarterly", "topN": 5 },
+    "executedAt": "2026-04-02T09:14:22Z"
+  },
+
+  "provenance": {
+    "source": "snowflake://acme.us-east-1/billing/subscription_events",
+    "connector": "edge://snowflake-billing-prod",
+    "executionMs": 890,
+    "governanceApplied": [
+      "row-filter: account_type NOT IN ('trial', 'internal_test')",
+      "aggregation: customer-level detail suppressed"
+    ]
+  },
+
+  "data": [
+    { "segment": "free", "churnRate": 8.7, "customerCount": 12400 },
+    { "segment": "starter", "churnRate": 5.2, "customerCount": 8300 },
+    { "segment": "professional", "churnRate": 3.1, "customerCount": 4200 },
+    { "segment": "enterprise", "churnRate": 1.4, "customerCount": 890 }
+  ],
+
+  "links": {
+    "concept": { "href": "/concepts/customer-churn-rate", "title": "Customer Churn Rate" },
+    "direction": { "href": "/concepts/customer-churn-rate/segments", "title": "Back to segment view" }
+  },
+
+  "actions": [
+    {
+      "name": "re-segment",
+      "title": "Try a Different Segment Dimension",
+      "kind": "query",
+      "method": "POST",
+      "href": "/execute/customer-churn-rate/segment",
+      "target": "segmentBreakdown",
+      "fields": [
+        { "name": "segmentBy", "type": "enum", "options": ["region", "company_size", "industry"] },
+        { "name": "period", "type": "enum", "options": ["monthly", "quarterly"], "default": "quarterly" },
+        { "name": "topN", "type": "integer", "default": 5 }
+      ]
+    },
+    {
+      "name": "export-result",
+      "title": "Export This Result",
+      "kind": "export",
+      "method": "POST",
+      "href": "/export",
+      "target": null,
+      "fields": [
+        { "name": "format", "type": "enum", "options": ["csv", "json", "parquet"] },
+        { "name": "resultRef", "type": "hidden", "value": "result://seg-a3f8c2" }
+      ]
+    }
+  ],
+
+  "next": [
+    {
+      "rel": "deep-dive",
+      "title": "Free tier has 8.7% churn — explore what's driving it",
+      "href": "/concepts/customer-churn-rate/drivers?filter=plan_tier:free",
+      "description": "Engagement and behavioral signals for free-tier customers"
+    },
+    {
+      "rel": "trend",
+      "title": "How has free-tier churn changed over time?",
+      "href": "/concepts/customer-churn-rate/trend?filter=plan_tier:free",
+      "description": "Time series for the highest-churn segment"
+    },
+    {
+      "rel": "compare",
+      "title": "Compare to Logo Churn Rate by plan tier",
+      "href": "/concepts/logo-churn-rate/segments",
+      "description": "See if account-level churn tells a different story"
+    }
+  ]
+}
+
+
+// ============================================================================
+// WHAT V3 GETS RIGHT THAT V2 DIDN'T
+// ============================================================================
+//
+// 1. NO NL PARSING IN THE ENGINE.
+//    Layer 1 (search) accepts structured queries. The agent's LLM
+//    converts "what's driving churn in enterprise?" into
+//    { q: "churn", filters: { domain: "revenue-operations" } }.
+//    The engine is a deterministic search index + graph traversal,
+//    not a question-answering system.
+//
+// 2. NO CLOSED VOCABULARY.
+//    Directions (the old "lenses") are subresources derived from
+//    the graph. /concepts/X/segments exists because X has segment
+//    edges. /concepts/X/drivers exists because X has correlation
+//    edges. If someone deletes the correlation data, /drivers
+//    disappears from the directions list. 404 if you try to hit
+//    it directly. The graph is the source of truth for what
+//    directions are available.
+//
+// 3. SEARCH RESULTS PREVIEW DIRECTIONS.
+//    The agent doesn't have to open a concept to see what it can
+//    do. Search results show each concept's available directions,
+//    letting the agent pick both the concept and the entry point
+//    in one step. This saves a round-trip and lets the agent make
+//    informed choices from the search results page.
+//
+// 4. RESULT-LEVEL CONTEXT AWARENESS.
+//    Layer 3 "next" links reference specific data in the result
+//    ("Free tier has 8.7% churn — explore what's driving it").
+//    The engine inspects the result, identifies the outlier, and
+//    generates a targeted next step. This is the ONE place where
+//    the engine does light inference — and it's on structured
+//    data it just computed, not on natural language input.
+//
+// 5. RE-SEGMENT WITHOUT GOING BACK.
+//    The execution result's action "re-segment" pre-fills the
+//    options with the dimensions the agent HASN'T tried yet
+//    (plan_tier is already used, so options show region,
+//    company_size, industry). The agent can iterate within
+//    the execution layer without navigating back to the concept.
+//
+// ============================================================================
+//
+// OPEN QUESTIONS FOR ARCHITECTURE REVIEW:
+//
+// - Direction URLs: are /concepts/X/segments, /concepts/X/trend,
+//   /concepts/X/drivers truly subresources? Or should they be
+//   query parameters? Subresources are more cacheable and
+//   bookmarkable. Query parameters are more flexible for
+//   composition (e.g., /concepts/X/trend?filter=plan_tier:free).
+//   Current design uses subresources for directions and query
+//   parameters for filters within a direction.
+//
+// - Result-level next generation: how expensive is the outlier
+//   detection that powers contextual "next" links? Is it a
+//   simple max/min/stddev check, or does it require more
+//   sophisticated analysis? What's the latency budget?
+//
+// - Direction discovery at search time: computing available
+//   directions for every search result requires checking each
+//   concept's graph edges. At what result set size does this
+//   become expensive? Should directions be pre-materialized
+//   in the search index?
+//
+// - Graph mutations: when a new data source is connected to a
+//   concept, how quickly does the new direction appear? Is
+//   this eventual consistency (search index rebuild) or
+//   immediate (graph query at request time)?
+//
+// ============================================================================

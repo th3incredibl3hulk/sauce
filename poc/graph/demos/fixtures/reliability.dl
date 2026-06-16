@@ -1,0 +1,12 @@
+depends_on(rag_chatbot, llm_gateway).
+depends_on(rag_chatbot, vector_db).
+depends_on(rag_chatbot, embedding_service).
+depends_on(llm_gateway, openai_api).
+depends_on(embedding_service, openai_api).
+depends_on(vector_db, pgvector).
+critical(rag_chatbot).
+external(openai_api).
+external(anthropic_api).
+sla(openai_api, bronze).
+sla(anthropic_api, gold).
+sla(pgvector, silver).

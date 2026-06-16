@@ -1,0 +1,73 @@
+{
+  "_source": "BIRD-Interact paper §3.2 Universal Cost Scheme + a-Interact action space at commit 451fe2c",
+  "budget_formula": "B = B_base + 2 * m_amb + 2 * lambda_pat",
+  "budget_defaults": {
+    "B_base": 6,
+    "lambda_pat": 6
+  },
+  "actions": [
+    {
+      "name": "execute",
+      "mcp_tool": "execute_sql",
+      "interaction_object": "Environment",
+      "cost": 1,
+      "description": "Execute SQL statement against the database."
+    },
+    {
+      "name": "get_schema",
+      "mcp_tool": "get_schema",
+      "interaction_object": "Environment",
+      "cost": 1,
+      "description": "Get CREATE TABLE DDL for all tables or a specific table."
+    },
+    {
+      "name": "get_all_column_meanings",
+      "mcp_tool": "get_all_column_meanings",
+      "interaction_object": "Environment",
+      "cost": 1,
+      "description": "Get meaning of all columns in the database."
+    },
+    {
+      "name": "get_column_meaning",
+      "mcp_tool": "get_column_meaning",
+      "interaction_object": "Environment",
+      "cost": 0.5,
+      "description": "Get meaning of a specific column in a specific table."
+    },
+    {
+      "name": "get_all_external_knowledge_names",
+      "mcp_tool": "get_all_external_knowledge_names",
+      "interaction_object": "Environment",
+      "cost": 0.5,
+      "description": "Get list of all external knowledge entry names."
+    },
+    {
+      "name": "get_knowledge_definition",
+      "mcp_tool": "get_knowledge_definition",
+      "interaction_object": "Environment",
+      "cost": 0.5,
+      "description": "Get full definition for a knowledge base entry by name."
+    },
+    {
+      "name": "get_all_knowledge_definitions",
+      "mcp_tool": "get_all_knowledge_definitions",
+      "interaction_object": "Environment",
+      "cost": 1,
+      "description": "Get all knowledge base entries with full definitions."
+    },
+    {
+      "name": "ask",
+      "mcp_tool": "ask_user",
+      "interaction_object": "User",
+      "cost": 2,
+      "description": "Ask the user a clarification question."
+    },
+    {
+      "name": "submit",
+      "mcp_tool": "submit_sql",
+      "interaction_object": "User",
+      "cost": 3,
+      "description": "Submit the final SQL answer."
+    }
+  ]
+}

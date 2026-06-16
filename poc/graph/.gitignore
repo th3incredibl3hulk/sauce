@@ -1,0 +1,40 @@
+# Binaries
+/bin/
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+.envrc
+
+# Secrets
+.secrets/
+
+# Coverage
+coverage.out
+coverage.html
+
+# Generated
+test-map.json
+
+# Claude Code worktrees
+.claude/worktrees/

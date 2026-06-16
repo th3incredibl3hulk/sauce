@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# show-call-log — print the last N rows of mcp_call_log for a project.
+#
+# Usage:
+#   ship/bird/bin/show-call-log <project_id> [limit]
+#
+# Reads project_id from $1 (or from ship/demo/.last-bootstrap.json if unset).
+# Default limit is 25. Requires BRAIN_DATABASE_URL.
+
+set -euo pipefail
+
+LIMIT="${2:-25}"
+PROJECT_ID="${1:-}"
+
+if [ -z "${PROJECT_ID}" ]; then
+  STATE_FILE="$(cd "$(dirname "$0")/../.." && pwd)/demo/.last-bootstrap.json"
+  if [ -f "${STATE_FILE}" ]; then
+    PROJECT_ID="$(ruby -rjson -e "puts JSON.parse(File.read(ARGV[0]))['project_id']" "${STATE_FILE}")"
+  fi
+fi
+
+if [ -z "${PROJECT_ID}" ]; then
+  echo "usage: $0 <project_id> [limit]" >&2
+  echo "or run \`make demo\` first to populate ship/demo/.last-bootstrap.json" >&2
+  exit 2
+fi
+
+if [ -z "${BRAIN_DATABASE_URL:-}" ]; then
+  echo "BRAIN_DATABASE_URL is unset — run 'direnv allow' inside ship/" >&2
+  exit 2
+fi
+
+# Validate PROJECT_ID is a UUID
+if ! [[ "$PROJECT_ID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
+  echo "PROJECT_ID must be a valid UUID, got: $PROJECT_ID" >&2
+  exit 2
+fi
+
+# Validate LIMIT is an integer between 1 and 1000
+if ! [[ "$LIMIT" =~ ^[0-9]+$ ]]; then
+  echo "LIMIT must be an integer, got: $LIMIT" >&2
+  exit 2
+fi
+if [ "$LIMIT" -lt 1 ] || [ "$LIMIT" -gt 1000 ]; then
+  echo "LIMIT must be between 1 and 1000, got: $LIMIT" >&2
+  exit 2
+fi
+
+exec psql "${BRAIN_DATABASE_URL}" --set ON_ERROR_STOP=1 \
+  -v project_id="${PROJECT_ID}" \
+  -v lim="${LIMIT}" \
+  -c "SELECT created_at, server_id, tool_name, principal, duration_ms, COALESCE(error, '') AS error FROM mcp_call_log WHERE project_id = :'project_id' ORDER BY created_at DESC LIMIT :lim;"

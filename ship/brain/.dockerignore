@@ -1,0 +1,11 @@
+.git
+.beads
+.claude
+bin/
+coverage.out
+coverage.html
+test-map.json
+deploy/
+*.md
+!go.mod
+!go.sum

@@ -1,0 +1,352 @@
+# ============================================================================
+# Context Engine Application Profile — MINIMAL VARIANT
+# Version 0.1.0-minimal
+# ============================================================================
+#
+# A stripped-down alternative to ce-ontology-v0.1.ttl, oriented toward
+# knowledge capture and provenance rather than governance and formal
+# ontology. Retains the Action / retrieval surface so that Notes can
+# point back to the systems they were sourced from and re-fetch on
+# demand. Adds a first-class Fact type and a typed Author hierarchy
+# (Human / Agent / Team).
+#
+# Deliberately out of scope for this variant:
+#   - Policy, governance, SpiceDB binding
+#   - OntologyClass / SHACL-shape generation
+#   - ProcessNote
+#   - Rich SKOS hierarchy (broader/narrower/related)
+#
+# Upstream alignments kept minimal:
+#   SKOS    — prefLabel/altLabel only
+#   DCTerms — title, modified, created, references
+#   FOAF    — Document, Agent, Person, Group
+#   PROV-O  — Agent, attribution, generation
+#
+# ============================================================================
+
+@prefix ce:      <https://schema.collibra.com/ce/v1-min#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos:    <http://www.w3.org/2004/02/skos/core#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix foaf:    <http://xmlns.com/foaf/0.1/> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix sh:      <http://www.w3.org/ns/shacl#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+
+<https://schema.collibra.com/ce/v1-min> a owl:Ontology ;
+    dcterms:title "Context Engine Application Profile (Minimal)" ;
+    dcterms:description "Minimal bridging ontology for the Collibra Context Engine. Notes, Facts, Sources, Actions, Authors, and provenance — no governance layer." ;
+    owl:versionInfo "0.1.0-minimal" ;
+    dcterms:creator "Collibra Enterprise Context Engine Team" ;
+    dcterms:modified "2026-04-22"^^xsd:date ;
+    owl:imports <http://www.w3.org/2004/02/skos/core> ,
+                <http://purl.org/dc/terms/> ,
+                <http://xmlns.com/foaf/0.1/> ,
+                <http://www.w3.org/ns/prov#> .
+
+# ============================================================================
+# CLASSES — Content
+# ============================================================================
+
+ce:Note a owl:Class ;
+    rdfs:label "Note" ;
+    rdfs:comment "Base class for any markdown-file-backed node. Concrete and instantiable: a plain ce:Note is the catch-all bucket for captured content that has not yet been classified as a ConceptNote or a Fact. More specific subclasses refine it." ;
+    rdfs:subClassOf foaf:Document .
+
+ce:ConceptNote a owl:Class ;
+    rdfs:label "Concept Note" ;
+    rdfs:comment "A definitional note describing what something is. Stable; refined over time rather than superseded. Collapses skos:Concept and foaf:Document into a single IRI." ;
+    rdfs:subClassOf ce:Note , skos:Concept .
+
+ce:Fact a owl:Class ;
+    rdfs:label "Fact" ;
+    rdfs:comment "An assertional note: a claim sourced from somewhere at some time. Facts are temporal — they go stale, can be superseded, and can be contradicted by newer facts from the same Source. A Fact is always ce:about one or more ConceptNotes." ;
+    rdfs:subClassOf ce:Note , prov:Entity .
+
+# ============================================================================
+# CLASSES — Source & Retrieval
+# ============================================================================
+#
+# A Source is the upstream system, document, or person a Fact came from.
+# Actions are the unified mechanism for executable re-retrieval: given a
+# Fact or Source, an Action describes how to fetch current state from
+# the upstream system. This is the one piece of the fuller ontology
+# retained here, because it is what lets the graph stay fresh.
+# ============================================================================
+
+ce:Source a owl:Class ;
+    rdfs:label "Source" ;
+    rdfs:comment "An upstream system, document, or person from which Facts are sourced. Carries ownership and retrieval affordances." ;
+    rdfs:subClassOf prov:Entity .
+
+ce:Action a owl:Class ;
+    rdfs:label "Action" ;
+    rdfs:comment "An executable affordance for retrieving or refreshing information from a Source. Unified vocabulary: same shape whether the Source is a database query, HTTP endpoint, file read, or agent invocation." ;
+    rdfs:subClassOf prov:Activity .
+
+# ============================================================================
+# CLASSES — Authors (typed Agent hierarchy)
+# ============================================================================
+
+ce:Author a owl:Class ;
+    rdfs:label "Author" ;
+    rdfs:comment "Abstract base for anyone or anything that can author, ingest, or own a Note, Fact, or Source." ;
+    rdfs:subClassOf prov:Agent , foaf:Agent .
+
+ce:HumanAuthor a owl:Class ;
+    rdfs:label "Human Author" ;
+    rdfs:comment "A human author. Typically identified by corporate identity (email, SPIFFE, or similar)." ;
+    rdfs:subClassOf ce:Author , foaf:Person , prov:Person .
+
+ce:AgentAuthor a owl:Class ;
+    rdfs:label "Agent Author" ;
+    rdfs:comment "A non-human author: an AI agent, automated ingestion pipeline, or scheduled job. Distinguished from ce:HumanAuthor so that provenance queries can filter by authorship kind (who-did-what / human-in-the-loop)." ;
+    rdfs:subClassOf ce:Author , prov:SoftwareAgent .
+
+ce:TeamAuthor a owl:Class ;
+    rdfs:label "Team Author" ;
+    rdfs:comment "A group or team. Used when ownership is collective rather than individual." ;
+    rdfs:subClassOf ce:Author , foaf:Group , prov:Organization .
+
+# ============================================================================
+# PROPERTIES — Labels
+# ============================================================================
+
+ce:prefLabel a owl:DatatypeProperty ;
+    rdfs:label "preferred label" ;
+    owl:equivalentProperty skos:prefLabel ;
+    rdfs:domain ce:Note ;
+    rdfs:range xsd:string .
+
+ce:altLabel a owl:DatatypeProperty ;
+    rdfs:label "alternative label" ;
+    rdfs:comment "Supports rename-tolerant wikilink resolution." ;
+    owl:equivalentProperty skos:altLabel ;
+    rdfs:domain ce:Note ;
+    rdfs:range xsd:string .
+
+# ============================================================================
+# PROPERTIES — Identity & file provenance
+# ============================================================================
+
+ce:id a owl:DatatypeProperty ;
+    rdfs:label "identifier" ;
+    rdfs:comment "Stable UUID identity. Survives rename and relocation of the backing file/row." ;
+    rdfs:domain ce:Note ;
+    rdfs:range xsd:string .
+
+ce:locator a owl:DatatypeProperty ;
+    rdfs:label "locator" ;
+    rdfs:comment "Scheme-prefixed pointer to where the backing bytes currently live. Orthogonal to ce:id — ce:id is stable identity, ce:locator is a mutable address that changes on rename or substrate migration. Examples: 'git:<path>@<sha>', 'pg:notes/<uuid>@<tx>'. Neutral across file-backed and database-backed substrates." ;
+    rdfs:domain ce:Note ;
+    rdfs:range xsd:string .
+
+# ============================================================================
+# PROPERTIES — Subject (what the fact/note is about)
+# ============================================================================
+
+ce:about a owl:ObjectProperty ;
+    rdfs:label "about" ;
+    rdfs:comment "The ConceptNote(s) this Note or Fact is about. Required on Fact." ;
+    rdfs:domain ce:Note ;
+    rdfs:range ce:ConceptNote .
+
+ce:references a owl:ObjectProperty ;
+    rdfs:label "references" ;
+    rdfs:comment "A link from this Note to another Note, typically produced by a wikilink in the markdown body. Rename-tolerant: resolves by target ce:id, not by display label." ;
+    owl:equivalentProperty dcterms:references ;
+    rdfs:domain ce:Note ;
+    rdfs:range ce:Note .
+
+# ============================================================================
+# PROPERTIES — Provenance (the minimal set)
+# ============================================================================
+
+ce:sourcedFrom a owl:ObjectProperty ;
+    rdfs:label "sourced from" ;
+    rdfs:comment "The Source this Fact was drawn from." ;
+    rdfs:domain ce:Fact ;
+    rdfs:range ce:Source ;
+    rdfs:subPropertyOf prov:wasDerivedFrom .
+
+ce:ingestedBy a owl:ObjectProperty ;
+    rdfs:label "ingested by" ;
+    rdfs:comment "The Author (human or agent) that brought this Note or Fact into the Context Engine." ;
+    rdfs:domain ce:Note ;
+    rdfs:range ce:Author ;
+    rdfs:subPropertyOf prov:wasAttributedTo .
+
+ce:sourceOwner a owl:ObjectProperty ;
+    rdfs:label "source owner" ;
+    rdfs:comment "The Author that owns the upstream Source. Distinct from ce:ingestedBy: the person who runs the system of record is usually not the person who pulled a fact out of it." ;
+    rdfs:domain ce:Source ;
+    rdfs:range ce:Author .
+
+ce:rationale a owl:DatatypeProperty ;
+    rdfs:label "rationale" ;
+    rdfs:comment "Optional free-text explanation of why this Note or Fact was captured. Not structured; not indexed for reasoning." ;
+    rdfs:domain ce:Note ;
+    rdfs:range xsd:string .
+
+# ============================================================================
+# PROPERTIES — Temporal
+# ============================================================================
+
+ce:ingestedAt a owl:DatatypeProperty ;
+    rdfs:label "ingested at" ;
+    rdfs:comment "When this Note or Fact was first added to the Context Engine." ;
+    rdfs:domain ce:Note ;
+    rdfs:range xsd:dateTime ;
+    owl:equivalentProperty dcterms:created .
+
+ce:updatedAt a owl:DatatypeProperty ;
+    rdfs:label "updated at" ;
+    rdfs:comment "When this Note or Fact was last modified in the Context Engine." ;
+    rdfs:domain ce:Note ;
+    rdfs:range xsd:dateTime ;
+    owl:equivalentProperty dcterms:modified .
+
+ce:lastRetrievedAt a owl:DatatypeProperty ;
+    rdfs:label "last retrieved at" ;
+    rdfs:comment "When this Fact was last re-fetched from its Source via an Action. Absent means 'never re-fetched since ingestion'. Used to compute staleness without a separate freshness model." ;
+    rdfs:domain ce:Fact ;
+    rdfs:range xsd:dateTime .
+
+ce:validFrom a owl:DatatypeProperty ;
+    rdfs:label "valid from" ;
+    rdfs:comment "Start of the world-time window during which this Fact is true. Distinct from ce:ingestedAt (system time): world time tracks when the claim holds in reality; system time tracks when we recorded it." ;
+    rdfs:domain ce:Fact ;
+    rdfs:range xsd:dateTime .
+
+ce:validUntil a owl:DatatypeProperty ;
+    rdfs:label "valid until" ;
+    rdfs:comment "End of the world-time window during which this Fact is true. Absent means open-ended." ;
+    rdfs:domain ce:Fact ;
+    rdfs:range xsd:dateTime .
+
+ce:deprecatedAt a owl:DatatypeProperty ;
+    rdfs:label "deprecated at" ;
+    rdfs:comment "Soft-delete marker. When set, this Note or Fact is no longer considered current. Hard deletion is avoided so supersession and audit chains remain walkable." ;
+    rdfs:domain ce:Note ;
+    rdfs:range xsd:dateTime .
+
+# ============================================================================
+# PROPERTIES — Supersession (Fact history)
+# ============================================================================
+
+ce:supersededBy a owl:ObjectProperty ;
+    rdfs:label "superseded by" ;
+    rdfs:comment "A newer Fact that replaces this one. Walk this chain forward to find the current claim; backward to audit history." ;
+    rdfs:domain ce:Fact ;
+    rdfs:range ce:Fact .
+
+ce:supersedes a owl:ObjectProperty ;
+    rdfs:label "supersedes" ;
+    rdfs:comment "An older Fact that this one replaces. Inverse of ce:supersededBy." ;
+    owl:inverseOf ce:supersededBy ;
+    rdfs:domain ce:Fact ;
+    rdfs:range ce:Fact .
+
+# ============================================================================
+# PROPERTIES — Actions (unified retrieval)
+# ============================================================================
+
+ce:retrievableVia a owl:ObjectProperty ;
+    rdfs:label "retrievable via" ;
+    rdfs:comment "An Action that re-fetches this Fact or Source. May be declared on the Source (all facts from here refresh this way) or on an individual Fact (this specific claim has a tighter locator)." ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ce:Fact ce:Source ) ] ;
+    rdfs:range ce:Action .
+
+ce:actionKind a owl:DatatypeProperty ;
+    rdfs:label "action kind" ;
+    rdfs:comment "Discriminator for Action shape. Suggested values: 'http', 'sql', 'graphql', 'file', 'mcp', 'agent'. Determines which subsequent fields are required." ;
+    rdfs:domain ce:Action ;
+    rdfs:range xsd:string .
+
+ce:actionTarget a owl:DatatypeProperty ;
+    rdfs:label "action target" ;
+    rdfs:comment "Scheme-neutral target string. URL for http, table/query ref for sql, MCP tool name for mcp, etc. Interpretation depends on ce:actionKind." ;
+    rdfs:domain ce:Action ;
+    rdfs:range xsd:string .
+
+ce:actionInputSchema a owl:DatatypeProperty ;
+    rdfs:label "input schema" ;
+    rdfs:comment "JSON Schema (inline or $ref) describing parameters the Action accepts." ;
+    rdfs:domain ce:Action ;
+    rdfs:range xsd:string .
+
+ce:actionOutputSchema a owl:DatatypeProperty ;
+    rdfs:label "output schema" ;
+    rdfs:comment "JSON Schema describing the shape the Action returns." ;
+    rdfs:domain ce:Action ;
+    rdfs:range xsd:string .
+
+# ============================================================================
+# SHACL — minimum viable invariants
+# ============================================================================
+
+ce:NoteShape a sh:NodeShape ;
+    sh:targetClass ce:Note ;
+    sh:property [
+        sh:path ce:id ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:name "UUID identity required" ;
+    ] ;
+    sh:property [
+        sh:path ce:prefLabel ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+    ] ;
+    sh:property [
+        sh:path ce:ingestedAt ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:dateTime ;
+    ] ;
+    sh:property [
+        sh:path ce:ingestedBy ;
+        sh:minCount 1 ;
+        sh:class ce:Author ;
+    ] .
+
+ce:FactShape a sh:NodeShape ;
+    sh:targetClass ce:Fact ;
+    sh:property [
+        sh:path ce:about ;
+        sh:minCount 1 ;
+        sh:class ce:ConceptNote ;
+        sh:name "a Fact must be about at least one ConceptNote" ;
+    ] ;
+    sh:property [
+        sh:path ce:sourcedFrom ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:class ce:Source ;
+        sh:name "a Fact must cite exactly one Source" ;
+    ] .
+
+ce:SourceShape a sh:NodeShape ;
+    sh:targetClass ce:Source ;
+    sh:property [
+        sh:path ce:sourceOwner ;
+        sh:minCount 1 ;
+        sh:class ce:Author ;
+    ] .
+
+ce:ActionShape a sh:NodeShape ;
+    sh:targetClass ce:Action ;
+    sh:property [
+        sh:path ce:actionKind ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+    ] ;
+    sh:property [
+        sh:path ce:actionTarget ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+    ] .
+
+# ============================================================================
+# END
+# ============================================================================

@@ -1,0 +1,6 @@
+inherit_from: ../../.rubocop.yml
+
+# Service-client specs share request URL, headers, and fixture hashes across
+# many context blocks; the default 5-helper threshold doesn't fit.
+RSpec/MultipleMemoizedHelpers:
+  Enabled: false

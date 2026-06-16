@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "tasting:v1:verdict",
+  "title": "Verdict",
+  "type": "object",
+  "required": ["schema_version", "task_id", "benchmark", "run_id", "status"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "task_id": { "type": "string" },
+    "benchmark": { "type": "string" },
+    "run_id": { "type": "string" },
+    "status": {
+      "type": "string",
+      "enum": ["scored", "error", "skipped"],
+      "description": "'scored' = evaluator ran and produced scores; 'error' = evaluator crashed; 'skipped' = task excluded by slice filter"
+    },
+    "error_message": {
+      "type": ["string", "null"],
+      "description": "Evaluator stderr or error description when status = error"
+    },
+    "benchmark_scores": {
+      "type": "object",
+      "description": "Raw scores from benchmark's own evaluator. Keys are benchmark-defined.",
+      "additionalProperties": { "type": "number" }
+    },
+    "tasting_scores": {
+      "type": "object",
+      "description": "Scores from Tasting evaluators. Keys are standardized.",
+      "properties": {
+        "retrieval_recall_at_1": { "type": ["number", "null"] },
+        "retrieval_recall_at_5": { "type": ["number", "null"] },
+        "retrieval_recall_at_10": { "type": ["number", "null"] },
+        "cost_usd": { "type": ["number", "null"] },
+        "turn_count": { "type": ["integer", "null"] },
+        "latency_ms": { "type": ["integer", "null"] }
+      }
+    },
+    "variance": {
+      "type": "object",
+      "description": "Per-metric variance declaration.",
+      "additionalProperties": {
+        "type": "string",
+        "enum": ["deterministic", "stochastic"]
+      }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+# Omakase Ruby styling for Rails
+inherit_gem:
+  rubocop-rails-omakase: rubocop.yml
+
+plugins:
+  - rubocop-rspec
+
+# Overwrite or add rules to create your own house style
+#
+# # Use `[a, [b, c]]` not `[ a, [ b, c ] ]`
+# Layout/SpaceInsideArrayLiteralBrackets:
+#   Enabled: false
+
+# Spec-directory relaxations — long example groups and verbose context blocks
+# are idiomatic in RSpec; the omakase block-length limits don't apply here.
+AllCops:
+  NewCops: enable
+  Exclude:
+    - "bin/spec-quality"
+
+Metrics/BlockLength:
+  Exclude:
+    - "spec/**/*"
+
+RSpec/ExampleLength:
+  Enabled: false
+
+RSpec/MultipleExpectations:
+  Enabled: false
+
+RSpec/MultipleMemoizedHelpers:
+  Max: 10
+
+# spec/support/ contains contract specs that pin module/configuration shape.
+# They describe modules, configuration files, and the Makefile by string —
+# not Ruby classes — so RSpec/DescribeClass does not apply. Likewise the
+# `shared_context "system spec"` label is a registered name (referenced in
+# rspec-rails configuration), not a "when/with/without" context phrase.
+RSpec/DescribeClass:
+  Exclude:
+    - "spec/support/**/*_spec.rb"
+    - "spec/config/**/*_spec.rb"
+    - "spec/tasks/**/*_spec.rb"
+
+RSpec/ContextWording:
+  Exclude:
+    - "spec/support/**/*.rb"
+    - "spec/tasks/**/*_spec.rb"
+    - "spec/jobs/source_document_extraction_job_spec.rb"
+
+# Task specs cover multiple rake tasks in one file, so describe → describe →
+# describe → context is idiomatic.  Allow one extra level here.
+RSpec/NestedGroups:
+  Max: 4

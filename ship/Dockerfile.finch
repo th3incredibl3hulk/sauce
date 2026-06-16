@@ -1,0 +1,174 @@
+# syntax=docker/dockerfile:1
+#
+# Combined Finch image: Brain (Go) + Bird (Rails) on Red Hat UBI10 minimal.
+#
+# Single-distro build top to bottom — Ruby comes from UBI's AppStream
+# (`ruby-3.3.10`, matching `ship/mise.toml`). When the host Ruby pin moves,
+# bump UBI together or this image diverges from local dev.
+#
+# Brain and Bird run inside ONE container as separate processes (loopback
+# HTTP for shared-secret today, UDS for gRPC later). They are NOT separately
+# deployable in Phase 0 — see finch-architecture.md.
+#
+# Inner-loop dev should use `make dev` (overmind on host). Use `make finch-up`
+# for the appliance shape: integration tests, demos, parity checks.
+#
+# Build context MUST be ship/:
+#   docker build -f ship/Dockerfile.finch -t finch:dev ship/
+
+# Base images pinned by digest for reproducibility. Bumping requires
+# replacing the digest below — `:tag` references are unsafe to use here
+# because they're mutable upstream. To refresh:
+#   docker pull <ref>:<tag> && docker inspect <ref>:<tag> --format '{{index .RepoDigests 0}}'
+ARG GOLANG_IMAGE=golang:1.26.2-bookworm@sha256:47ce5636e9936b2c5cbf708925578ef386b4f8872aec74a67bd13a627d242b19
+ARG UBI_IMAGE=registry.access.redhat.com/ubi10/ubi-minimal@sha256:2a4785f399dc7ae2f3ca85f68bac0ccac47f3e73464a47c21e4f7ae46b55a053
+
+# ── Brain build stage ─────────────────────────────────────────────────────────
+FROM ${GOLANG_IMAGE} AS brain-build
+WORKDIR /src
+COPY brain/go.mod brain/go.sum ./
+RUN go mod download
+COPY brain/ ./
+ARG VERSION=dev
+ARG COMMIT=unknown
+RUN CGO_ENABLED=0 go build \
+      -ldflags "-X 'github.com/collibra/finch/internal/version.Version=${VERSION}' -X 'github.com/collibra/finch/internal/version.Commit=${COMMIT}'" \
+      -o /out/brain ./cmd/brain
+
+
+# ── Bird build stage (UBI with build tools, native gems compile here) ────────
+FROM ${UBI_IMAGE} AS bird-build
+WORKDIR /rails
+
+ENV RAILS_ENV="production" \
+    BUNDLE_DEPLOYMENT="1" \
+    BUNDLE_PATH="/usr/local/bundle" \
+    BUNDLE_WITHOUT="development:test"
+
+# Note: ruby-vips is pulled in by image_processing but is pure-FFI — it
+# doesn't compile native code and only dlopens libvips at runtime. Bird's
+# app code doesn't currently trigger any image processing, so we omit
+# libvips entirely. If/when variants are used, install vips from EPEL+CRB
+# (UBI minimal doesn't ship it in base or AppStream).
+RUN microdnf install -y --setopt=install_weak_deps=0 --setopt=tsflags=nodocs \
+      ruby ruby-devel rubygem-bundler \
+      gcc gcc-c++ make pkgconf-pkg-config \
+      git \
+      libpq-devel libyaml-devel libffi-devel openssl-devel zlib-devel \
+      tzdata \
+      redhat-rpm-config && \
+    microdnf clean all
+
+COPY bird/vendor/ ./vendor/
+COPY bird/Gemfile bird/Gemfile.lock ./
+RUN bundle install && \
+    rm -rf ~/.bundle/ "${BUNDLE_PATH}"/ruby/*/cache "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git && \
+    bundle exec bootsnap precompile -j 1 --gemfile
+
+COPY bird/ ./
+RUN bundle exec bootsnap precompile -j 1 app/ lib/ && \
+    # OPT_OUT (sauce-9n2v): assets:precompile boots Rails to enumerate
+    # routes/views without auth env vars, which trips the BIRD_MCP_AUTH guard
+    # at boot. Set inline for THIS RUN only; runtime auth posture remains
+    # gated by docker-compose.finch.yaml and bird/config/initializers/finch_mcp.rb.
+    # plus BIRD_PUBLIC_URL for sauce-odip — production.rb fail-loud check
+    BIRD_PUBLIC_URL=https://localhost BIRD_MCP_AUTH_OPT_OUT=1 SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile && \
+    # Bootsnap caches YAML.load results keyed by file mtime; assets:precompile
+    # boots Rails with no DB env vars set, so config/database.yml renders with
+    # the `host: localhost` defaults and that gets cached. Clear the YAML
+    # cache so runtime re-reads the file with real env vars in scope. iseq
+    # cache is fine — it doesn't depend on env interpolation.
+    rm -rf tmp/cache/bootsnap/compile-cache-yaml
+
+# ── Final image (UBI10 minimal) ──────────────────────────────────────────────
+FROM ${UBI_IMAGE} AS finch
+ARG FINCH_UID=1000
+WORKDIR /rails
+
+ENV RAILS_ENV="production" \
+    BUNDLE_DEPLOYMENT="1" \
+    BUNDLE_PATH="/usr/local/bundle" \
+    BUNDLE_WITHOUT="development:test" \
+    PATH="/usr/local/bundle/bin:${PATH}" \
+    FINCH_BRAIN_ADDR="127.0.0.1:8080" \
+    S6_KILL_GRACETIME=10000
+
+# Runtime-only deps. ruby + bundler runtime; libpq/yaml/ffi for native gems
+# compiled in bird-build; postgresql client for the DB-wait probe; xz for
+# unpacking the s6-overlay tarballs; curl for healthchecks; shadow-utils for
+# useradd (non-root user setup).
+RUN microdnf install -y --setopt=install_weak_deps=0 --setopt=tsflags=nodocs \
+      ruby rubygem-bundler \
+      libpq libyaml libffi openssl-libs zlib readline \
+      postgresql \
+      tzdata xz tar \
+      ca-certificates curl \
+      shadow-utils \
+      glibc-langpack-en && \
+    microdnf clean all
+
+# s6-overlay — process supervisor with per-service restart, dependency
+# ordering, and proper PID-1 init. Tarballs are downloaded and verified
+# against pinned SHA256s before extraction. Bump version + all three SHAs
+# together (values come from the .sha256 files alongside each release
+# asset on github.com/just-containers/s6-overlay/releases).
+ARG S6_OVERLAY_VERSION=3.2.0.2
+ARG S6_OVERLAY_NOARCH_SHA256=6dbcde158a3e78b9bb141d7bcb5ccb421e563523babbe2c64470e76f4fd02dae
+ARG S6_OVERLAY_X86_64_SHA256=59289456ab1761e277bd456a95e737c06b03ede99158beb24f12b165a904f478
+ARG S6_OVERLAY_AARCH64_SHA256=8b22a2eaca4bf0b27a43d36e65c89d2701738f628d1abd0cea5569619f66f785
+RUN set -eux; \
+    arch=$(uname -m); \
+    case "$arch" in \
+      x86_64)  s6_sha="${S6_OVERLAY_X86_64_SHA256}" ;; \
+      aarch64) s6_sha="${S6_OVERLAY_AARCH64_SHA256}" ;; \
+      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
+    esac; \
+    cd /tmp; \
+    curl -fsSL -o s6-overlay-noarch.tar.xz \
+      "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-noarch.tar.xz"; \
+    echo "${S6_OVERLAY_NOARCH_SHA256}  s6-overlay-noarch.tar.xz" | sha256sum -c -; \
+    tar -C / -Jxpf s6-overlay-noarch.tar.xz; \
+    curl -fsSL -o "s6-overlay-${arch}.tar.xz" \
+      "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-${arch}.tar.xz"; \
+    echo "${s6_sha}  s6-overlay-${arch}.tar.xz" | sha256sum -c -; \
+    tar -C / -Jxpf "s6-overlay-${arch}.tar.xz"; \
+    rm -f "s6-overlay-noarch.tar.xz" "s6-overlay-${arch}.tar.xz"
+
+# Brain binary + migrations
+COPY --from=brain-build /out/brain /usr/local/bin/brain
+COPY --from=brain-build /src/migrations /opt/brain/migrations
+
+# Bird app + bundle (native gems compiled in bird-build against the same
+# UBI10 libs we install above — no glibc/.so version skew possible).
+COPY --from=bird-build /usr/local/bundle /usr/local/bundle
+COPY --from=bird-build /rails /rails
+
+# s6-rc service tree + init/longrun scripts.
+COPY finch-runtime/s6/scripts /etc/s6-overlay/scripts
+COPY finch-runtime/s6/s6-rc.d /etc/s6-overlay/s6-rc.d
+
+# Non-root user. s6-overlay's /init and the finch-init oneshot run as root
+# (needed to write /run/s6/container_environment/). Longruns (brain, bird,
+# bird-worker) drop privileges via s6-setuidgid in their run scripts.
+# Application code is root-owned; only Rails writable dirs (tmp/ log/ storage/)
+# are chowned to finch to limit the blast radius of a code-execution vuln.
+RUN useradd --uid ${FINCH_UID} --system --no-create-home --shell /sbin/nologin finch && \
+    mkdir -p /rails/tmp /rails/log /rails/storage && \
+    chown -R finch:finch /rails/tmp /rails/log /rails/storage && \
+    chmod +x /etc/s6-overlay/scripts/*.sh \
+             /etc/s6-overlay/s6-rc.d/brain/run \
+             /etc/s6-overlay/s6-rc.d/bird/run \
+             /etc/s6-overlay/s6-rc.d/bird/finish \
+             /etc/s6-overlay/s6-rc.d/bird-worker/run \
+             /etc/s6-overlay/s6-rc.d/bird-worker/finish
+
+# Bird is the sole external surface; Brain stays on loopback only.
+EXPOSE 3000
+
+# s6-overlay's /init becomes PID 1 — handles zombie reaping, signal
+# forwarding, and supervises the s6-rc service tree. No `init: true`
+# needed in compose; s6 IS the init.
+ENTRYPOINT ["/init"]
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=6 \
+    CMD curl -fsS http://127.0.0.1:3000/up && curl -fsS "http://${FINCH_BRAIN_ADDR}/healthz"

@@ -1,0 +1,341 @@
+# Context Engine Domain Ontology — context
+# Format: OWL/RDFS + SHACL (YAML serialization)
+# Generic enterprise context overlay. Provides a shared vocabulary of entity
+# types, edge types, and skills that apply across use cases. Use-case-specific
+# ontologies (analytics, support, etc.) can layer on top of this base.
+
+"@context":
+  ce: "https://schema.collibra.com/ce/v1#"
+  owl: "http://www.w3.org/2002/07/owl#"
+  rdfs: "http://www.w3.org/2000/01/rdf-schema#"
+  sh: "http://www.w3.org/ns/shacl#"
+  xsd: "http://www.w3.org/2001/XMLSchema#"
+  skos: "http://www.w3.org/2004/02/skos/core#"
+  rdf: "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+
+id: "https://schema.collibra.com/ce/ontology/default"
+name: default
+version: "1.0.0"
+
+# ──────────────────────────────────────────────────────────────────────
+# Entity Types (owl:Class)
+# ──────────────────────────────────────────────────────────────────────
+
+entityTypes:
+  - name: Person
+    definition: >-
+      An individual who owns, stewards, or is accountable for processes,
+      decisions, or artifacts. Look for: named people, job titles with a
+      named holder, authors of documents or policies, on-call owners,
+      approvers in a workflow. Capture their role, team, and what they
+      own or are responsible for.
+
+  - name: Role
+    definition: >-
+      A job function, title, or area of responsibility that one or more
+      people fill. Look for: job titles, committee seats, on-call
+      rotations, RACI assignments, approval authorities. A role is the
+      slot; a Person is who fills it.
+
+  - name: Team
+    definition: >-
+      An organizational unit — a team, department, squad, guild, or
+      working group. Look for: team names, reporting structures, org
+      chart references, Slack channel owners, cost center labels.
+      Capture what the team owns and who leads it.
+
+  - name: Organization
+    definition: >-
+      A company, institution, government body, or external entity.
+      Look for: customer names, partner companies, vendor names,
+      competitor references, regulatory bodies, industry groups.
+      Capture the relationship (customer, partner, vendor), any
+      deal stage or engagement status, and what they use or need.
+
+  - name: Process
+    definition: >-
+      A repeatable sequence of steps that produces an outcome. Look for:
+      workflows, pipelines, runbooks, SOPs, approval chains, CI/CD
+      stages, on-call procedures, incident response protocols. Capture
+      the trigger, steps, decision points, and expected outcome.
+
+  - name: System
+    definition: >-
+      A software system, service, platform, or infrastructure component.
+      Look for: application names, microservice names, SaaS tools,
+      databases, APIs, internal platforms, cloud resources. Capture what
+      it does, who owns it, and what depends on it.
+
+  - name: Event
+    definition: >-
+      A notable occurrence with a time dimension — an incident, release,
+      migration, decision, meeting outcome, or milestone. Look for:
+      dated events, postmortems, launch dates, deprecation notices,
+      change windows, review outcomes. Capture when, what happened, and
+      the impact.
+
+  - name: Document
+    definition: >-
+      A persistent artifact that captures knowledge — a policy, spec,
+      ADR, runbook, wiki page, design doc, or contract. Look for:
+      document titles, URLs, versioned specs, living documents that
+      are referenced by other entities. Capture its purpose, owner,
+      and what decisions or processes it governs.
+
+  - name: Policy
+    definition: >-
+      A rule, constraint, or governance directive that controls how
+      work is done. Look for: compliance requirements, SLAs, SLOs,
+      data retention rules, access control policies, coding standards,
+      approval thresholds, security policies. Capture the rule itself,
+      who enforces it, and what it applies to.
+
+  - name: Concept
+    definition: >-
+      An abstract idea, methodology, pattern, or domain term that is
+      important to understand but is not a person, system, or process.
+      Look for: architectural patterns, business strategies, industry
+      frameworks, internal jargon, acronyms, domain terminology that
+      a newcomer would need defined.
+
+  - name: Metric
+    definition: >-
+      A named quantitative measure used to track performance, health,
+      or progress. Look for: KPIs, SLIs, OKR key results, dashboard
+      metrics, business measures, operational thresholds. Capture the
+      definition, formula or derivation, owner, and thresholds.
+
+  - name: Tool
+    definition: >-
+      A specific instrument, utility, or capability that an agent or
+      human uses to accomplish a task — an API endpoint, CLI command,
+      MCP tool, script, or integration point. Look for: callable
+      interfaces, tool names in agent configurations, scripts
+      referenced in runbooks, API operations. Capture what it does,
+      its inputs/outputs, and when to use it.
+
+# ──────────────────────────────────────────────────────────────────────
+# Edge Types (owl:ObjectProperty)
+# ──────────────────────────────────────────────────────────────────────
+
+edgeTypes:
+  - name: owns
+    definition: This person, role, team, or organization is accountable for this entity
+    from: [Person, Role, Team, Organization]
+    to: [System, Process, Metric, Document, Policy, Tool]
+
+  - name: memberOf
+    definition: This person belongs to this team or fills this role; this team belongs to this organization
+    from: [Person, Team]
+    to: [Team, Role, Organization]
+
+  - name: dependsOn
+    definition: This entity requires or relies on another entity to function
+    from: [System, Process, Tool]
+    to: [System, Process, Tool]
+
+  - name: governs
+    definition: This policy or document controls or constrains this entity
+    from: [Policy, Document]
+    to: [Process, System, Metric, Tool]
+
+  - name: triggers
+    definition: This event or process initiates another process or event
+    from: [Event, Process]
+    to: [Process, Event]
+
+  - name: measures
+    definition: This metric quantifies an aspect of this entity
+    from: [Metric]
+    to: [System, Process, Team]
+
+  - name: uses
+    definition: This process, system, role, or organization uses this tool or system
+    from: [Process, System, Role, Team, Organization]
+    to: [Tool, System]
+
+  - name: documents
+    definition: This document describes or specifies this entity
+    from: [Document]
+    to: [System, Process, Policy, Metric, Tool, Event, Concept]
+
+  - name: supersedes
+    definition: This entity replaces or deprecates a previous version
+    from: [Document, Policy, System, Process]
+    to: [Document, Policy, System, Process]
+
+  - name: relatedTo
+    definition: These entities are meaningfully related but don't have a more specific relationship
+    from: [Person, Role, Team, Organization, Process, System, Event, Document, Policy, Concept, Metric, Tool]
+    to: [Person, Role, Team, Organization, Process, System, Event, Document, Policy, Concept, Metric, Tool]
+
+# ──────────────────────────────────────────────────────────────────────
+# Metadata Fields (sh:PropertyShape)
+# ──────────────────────────────────────────────────────────────────────
+
+metadataFields:
+  - name: name
+    type: string
+    required: true
+    description: Short canonical label, 1-6 words
+    promptHint: |-
+      name: short canonical label, 1-6 words. NEVER use a sentence as the name.
+
+  - name: definition
+    type: string
+    required: true
+    description: "Fact-dense summary: what it is, known values/instances, how it relates to other entities, and how it is used"
+    promptHint: |-
+      definition: Fact-dense summary (2-4 sentences). State what the entity IS, then list concrete facts from the document: known values or instances, relationships to other entities, thresholds, how it is measured or computed. NO generic dictionary definitions — every sentence must add a fact a newcomer couldn't guess.
+
+  - name: aliases
+    type: string[]
+    required: true
+    description: Search phrases including informal synonyms, abbreviations, question fragments
+    promptHint: |-
+      aliases: 5-10 search phrases including informal synonyms, abbreviations, question fragments.
+        Think about how a non-expert would ask about this.
+
+  - name: domain
+    type: string
+    required: false
+    description: Specific domain slug (e.g. revenue-ops, platform-engineering)
+    promptHint: |-
+      domain: specific domain slug (e.g. "revenue-ops", "platform-engineering", "security")
+
+  - name: status
+    type: string
+    required: false
+    description: "Lifecycle state: active, deprecated, proposed, archived"
+    promptHint: |-
+      status: lifecycle state if mentioned — one of "active", "deprecated", "proposed", "archived". Omit if not stated.
+
+  - name: owner
+    type: string
+    required: false
+    hintField: true
+    description: Name of the person or team responsible
+    promptHint: |-
+      owner: name of the person or team responsible, if mentioned (omit if not in the document)
+
+  - name: url
+    type: string
+    required: false
+    hintField: true
+    description: Canonical URL, link, or path to the source or interface
+    promptHint: |-
+      url: canonical URL or path if mentioned (omit if not in the document)
+
+  - name: tags
+    type: object
+    required: false
+    description: Additional use-case-specific metadata fields
+
+# ──────────────────────────────────────────────────────────────────────
+# Skills (ce:Skill — graph-aware retrieval plans)
+# ──────────────────────────────────────────────────────────────────────
+
+skills:
+  - name: context-lookup
+    description: >-
+      Given any entity, traverse the graph to collect its owner, the
+      systems/tools it depends on, the policies that govern it, and
+      related entities — producing a comprehensive context bundle an
+      agent can use to reason about the entity.
+    trigger: context-lookup
+    entryTypes: []
+    assemblyRule: definition-bundle
+    traversalPaths:
+      - edgeType: owns
+        direction: incoming
+        targetTypes: [Person, Role, Team]
+        label: owners
+        depth: 1
+
+      - edgeType: dependsOn
+        direction: outgoing
+        targetTypes: [System, Process, Tool]
+        label: dependencies
+        depth: 1
+
+      - edgeType: governs
+        direction: incoming
+        targetTypes: [Policy, Document]
+        label: governance
+        depth: 1
+
+      - edgeType: documents
+        direction: incoming
+        targetTypes: [Document]
+        label: documentation
+        depth: 1
+
+      - edgeType: relatedTo
+        direction: outgoing
+        targetTypes: []
+        label: related
+        depth: 1
+
+  - name: impact-trace
+    description: >-
+      Given a system, process, or tool, trace what depends on it and
+      what it depends on — useful for understanding blast radius of
+      changes, outages, or deprecations.
+    trigger: impact-analysis
+    entryTypes: [System, Process, Tool]
+    assemblyRule: definition-bundle
+    traversalPaths:
+      - edgeType: dependsOn
+        direction: incoming
+        targetTypes: [System, Process, Tool]
+        label: dependents
+        depth: 2
+
+      - edgeType: dependsOn
+        direction: outgoing
+        targetTypes: [System, Process, Tool]
+        label: dependencies
+        depth: 2
+
+      - edgeType: owns
+        direction: incoming
+        targetTypes: [Person, Role, Team]
+        label: owners
+        depth: 1
+
+      - edgeType: measures
+        direction: incoming
+        targetTypes: [Metric]
+        label: metrics
+        depth: 1
+
+      - edgeType: governs
+        direction: incoming
+        targetTypes: [Policy]
+        label: policies
+        depth: 1
+
+# ──────────────────────────────────────────────────────────────────────
+# Extraction Rules (appended to extraction prompt)
+# ──────────────────────────────────────────────────────────────────────
+
+extractionRules: |-
+  - Extract PEOPLE only when a specific named individual is mentioned with their
+    role or responsibility. Do not create Person entities for generic role references
+    like "the engineer" — use Role instead.
+  - A TOOL is a callable interface: an API endpoint, CLI command, MCP tool, script,
+    or automation. If something is used by humans or agents to accomplish tasks and
+    has inputs/outputs, it is a Tool. General-purpose software (e.g. "Slack") is a
+    System unless a specific integration or bot is described.
+  - POLICIES must capture the actual rule or constraint, not just that a policy exists.
+    "We have an access control policy" is not enough — extract the specific rules.
+  - For METRICS, capture the formula or derivation if stated. If only the name and
+    a target/threshold are mentioned, capture those.
+  - An ORGANIZATION is an external company, customer, partner, vendor, or institution.
+    Do not create Organization entities for internal teams or departments — use Team instead.
+    McDonald's, PWC, Hershey's, Amgen are Organizations, not Events or Persons.
+  - For PROCESSES, capture the trigger (what starts it), key steps or decision points,
+    and the outcome. A single-sentence mention of a process name is not enough — there
+    must be at least one concrete detail about how it works.
+  - STATUS fields (active, deprecated, proposed, archived) should only be set when the
+    document explicitly states the lifecycle state. Do not guess.

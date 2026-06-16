@@ -1,0 +1,16 @@
+{
+  "model": "sonnet",
+  "max_budget_usd": 1.00,
+  "timeout_seconds": 90,
+  "concurrency": 10,
+  "search_limit": 3,
+  "allowed_tools": ["Bash", "Read"],
+  "answer_tolerance": 0.05,
+  "server_addr": ":8091",
+  "db": "data/enterprise_eval.sqlite",
+  "definitions": "benchmarks/internal/structured/enterprise_definitions.json",
+  "problems": "benchmarks/internal/structured/enterprise_problems.json",
+  "agent_prompt": "You have a SQLite database at: {{db_path}}\n\n{{problem}}{{hint}}",
+  "no_defs_hint": "\n\nYou will need to infer column meanings from the column names and sample data.",
+  "with_defs_hint": "\n\nYou have access to a context engine with definitions for every column in this database. Use the resolve tool to search for columns by keyword (pass query) or look up a specific column by slug (pass slug). Use domain to filter by table (e.g. 'hr_events', 'finance_events'). Column slugs follow the pattern col-{table_name}-{column_name} with underscores replaced by hyphens.\n\nIMPORTANT: After searching, always resolve individual column slugs to see their full definition, related columns (memberOf, groupedUnder), and similar columns with confidence scores. This reveals columns you might miss from search alone."
+}

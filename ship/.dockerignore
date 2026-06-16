@@ -1,0 +1,36 @@
+# Build context for ship/Dockerfile.finch is ship/. .dockerignore must
+# live at the context root (Docker only reads it there). Patterns are
+# relative to ship/.
+
+# Brain side — Go build is its own stage; we copy specific paths so this
+# is mostly defense-in-depth.
+brain/bin
+brain/test-map.json
+
+# Bird side — exclude host-only artifacts so they don't pollute the image
+# (bootsnap cache trained on host absolute paths bakes those paths into
+# the production image and breaks Rails error rendering, etc).
+bird/.git
+bird/log/*
+!bird/log/.keep
+bird/tmp/*
+!bird/tmp/.keep
+bird/storage/*
+!bird/storage/.keep
+bird/coverage/
+bird/.byebug_history
+bird/.bundle/
+bird/node_modules/
+bird/vendor/bundle
+bird/spec/
+bird/test/
+
+# Editor / OS noise everywhere
+**/.DS_Store
+**/.idea/
+**/.vscode/
+**/*.swp
+
+# Misc top-level
+.git
+README.md

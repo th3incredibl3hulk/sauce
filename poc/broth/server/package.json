@@ -1,0 +1,33 @@
+{
+  "name": "server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "@hono/node-server": "^1.13.0",
+    "compromise": "^14.15.0",
+    "dotenv": "^16.4.0",
+    "drizzle-orm": "^0.45.2",
+    "gray-matter": "^4.0.3",
+    "hono": "^4.12.18",
+    "isomorphic-git": "^1.37.5",
+    "n3": "^2.0.3",
+    "node-git-server": "^1.0.0",
+    "pg-boss": "^12.15.0",
+    "postgres": "^3.4.0",
+    "turndown": "^7.2.4"
+  },
+  "devDependencies": {
+    "@types/n3": "^1.26.1",
+    "@types/node": "^22.0.0",
+    "@types/turndown": "^5.0.6",
+    "drizzle-kit": "^0.31.10",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}

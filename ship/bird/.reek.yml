@@ -1,0 +1,25 @@
+# .reek.yml — Minimal reek configuration for Bird
+#
+# Goals:
+#   - Exclude generated / framework directories that produce noise without value.
+#   - Keep all default smell detectors enabled.
+#   - Slightly relax IrresponsibleModule and TooManyStatements to reflect Rails conventions.
+#
+# See https://github.com/troessner/reek/blob/main/docs/Code-Smells.md for a full detector list.
+
+detectors:
+  IrresponsibleModule:
+    # Rails generates many undocumented modules (ApplicationRecord, ApplicationController, etc.).
+    # Disable this detector globally; agents can tighten it once the codebase matures.
+    enabled: false
+
+  TooManyStatements:
+    # Rails controllers/services routinely have setup + guard + action statements.
+    # Raise the threshold from the default (5) to something sane for Rails.
+    max_statements: 12
+
+exclude_paths:
+  - spec
+  - db/migrate
+  - db/schema.rb
+  - bin

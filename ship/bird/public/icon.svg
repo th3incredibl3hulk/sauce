@@ -1,0 +1,48 @@
+<svg width="40" height="40" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <rect width="512" height="512" rx="64" fill="#ffffff"/>
+  <g transform="translate(80, 60) scale(0.7)">
+    <!-- Row 1: 2 large parallelograms -->
+    <polygon points="120,0 180,0 150,50 90,50" fill="#2d2d2d"/>
+    <polygon points="220,0 280,0 250,50 190,50" fill="#2d2d2d"/>
+    <!-- Row 2: cascade of shrinking parallelograms -->
+    <polygon points="300,10 350,10 325,48 275,48" fill="#2d2d2d"/>
+    <polygon points="365,15 405,15 385,45 345,45" fill="#2d2d2d"/>
+    <polygon points="415,20 445,20 432,42 402,42" fill="#2d2d2d"/>
+    <polygon points="453,23 475,23 466,39 444,39" fill="#2d2d2d"/>
+    <polygon points="481,26 497,26 491,36 475,36" fill="#2d2d2d"/>
+
+    <!-- Row 3: full width cascade -->
+    <polygon points="60,80 120,80 90,130 30,130" fill="#2d2d2d"/>
+    <polygon points="150,80 210,80 180,130 120,130" fill="#2d2d2d"/>
+    <polygon points="240,85 290,85 265,125 215,125" fill="#2d2d2d"/>
+    <polygon points="305,88 345,88 325,120 285,120" fill="#2d2d2d"/>
+    <polygon points="355,91 385,91 372,113 342,113" fill="#2d2d2d"/>
+    <polygon points="393,94 415,94 406,110 384,110" fill="#2d2d2d"/>
+    <polygon points="421,96 437,96 431,106 415,106" fill="#2d2d2d"/>
+    <polygon points="443,98 455,98 451,104 439,104" fill="#2d2d2d"/>
+
+    <!-- Row 4: 2 large + cascade -->
+    <polygon points="0,160 60,160 30,210 -30,210" fill="#2d2d2d"/>
+    <polygon points="90,160 150,160 120,210 60,210" fill="#2d2d2d"/>
+    <polygon points="180,165 230,165 205,205 155,205" fill="#2d2d2d"/>
+    <polygon points="245,168 285,168 265,200 225,200" fill="#2d2d2d"/>
+    <polygon points="295,171 325,171 312,193 282,193" fill="#2d2d2d"/>
+    <polygon points="333,174 355,174 346,190 324,190" fill="#2d2d2d"/>
+    <polygon points="361,176 377,176 371,186 355,186" fill="#2d2d2d"/>
+    <polygon points="383,178 395,178 391,184 379,184" fill="#2d2d2d"/>
+
+    <!-- Row 5: bottom dots -->
+    <polygon points="60,280 100,280 85,305 45,305" fill="#2d2d2d"/>
+    <polygon points="130,280 170,280 155,305 115,305" fill="#2d2d2d"/>
+    <polygon points="195,283 225,283 215,300 185,300" fill="#2d2d2d"/>
+    <polygon points="245,285 270,285 262,298 237,298" fill="#2d2d2d"/>
+    <polygon points="285,287 305,287 299,296 279,296" fill="#2d2d2d"/>
+
+    <!-- Row 6: smallest dots -->
+    <polygon points="0,340 30,340 22,355 -8,355" fill="#2d2d2d"/>
+    <polygon points="55,340 85,340 77,355 47,355" fill="#2d2d2d"/>
+    <polygon points="110,342 135,342 128,354 103,354" fill="#2d2d2d"/>
+    <polygon points="155,343 175,343 170,352 150,352" fill="#2d2d2d"/>
+    <polygon points="195,344 210,344 206,351 191,351" fill="#2d2d2d"/>
+  </g>
+</svg>

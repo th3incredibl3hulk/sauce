@@ -1,0 +1,7 @@
+[tools]
+go = "1.26.1"
+rust = "nightly-2025-09-14"
+node = "22"
+python = "3.11"
+"npm:pnpm" = "10.33.0"
+"go:github.com/go-gremlins/gremlins/cmd/gremlins" = "0.6.0"

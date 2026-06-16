@@ -1,0 +1,75 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "tasting:v1:engine_declaration",
+  "title": "EngineDeclaration",
+  "type": "object",
+  "required": ["engine"],
+  "additionalProperties": false,
+  "properties": {
+    "engine": {
+      "type": "object",
+      "required": ["name", "version", "mcp_server_url", "tools"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "mcp_server_url": { "type": "string", "minLength": 1 },
+        "mcp_headers": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "mcp_auth": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "type": "string", "enum": ["bearer"] },
+            "token": { "type": "string" }
+          }
+        },
+        "tools": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "retrieval": {
+              "type": "object",
+              "required": ["tool_name", "knowledge_id_field"],
+              "additionalProperties": false,
+              "properties": {
+                "tool_name": { "type": "string", "minLength": 1 },
+                "knowledge_id_field": { "type": "string", "minLength": 1 }
+              }
+            },
+            "tool_use": {
+              "type": "object",
+              "required": ["tool_name"],
+              "additionalProperties": false,
+              "properties": {
+                "tool_name": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        },
+        "runtime": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "model": {
+              "type": "string",
+              "description": "Anthropic model ID to use for this engine's agent loop. Defaults to claude-sonnet-4-6."
+            },
+            "runner": {
+              "type": "string",
+              "enum": ["claude-sdk", "anthropic-loop"],
+              "description": "Agent runner. claude-sdk (default) runs the real Claude Code agent loop. anthropic-loop uses the direct Anthropic API loop (offline/CI fallback). Overridden by tasting run --runner."
+            },
+            "max_turns": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Optional per-engine max-turns override, supplements benchmark.yaml budget_policy.max_turns."
+            }
+          }
+        }
+      }
+    }
+  }
+}

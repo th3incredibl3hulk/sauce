@@ -1,0 +1,880 @@
+[
+  {
+    "id": "p1",
+    "problem": "How many active employees who are people managers are also flagged as high potential?",
+    "sql": "SELECT COUNT(*) FROM hr_events WHERE mgr_flg_a = 1 AND hi_pot_flg = 1 AND actv_flg = 1",
+    "answer": "78",
+    "answer_type": "exact_number",
+    "tests": "Agent must use is_people_manager (HR-assigned, manages people) not is_manager (org hierarchy). Must use is_active (employment status) not is_on_payroll. Must use is_high_potential correctly.",
+    "required_columns": [
+      "col-hr-events-actv-flg",
+      "col-hr-events-hi-pot-flg",
+      "col-hr-events-mgr-flg-a"
+    ],
+    "confusing_columns": [
+      "col-hr-events-mgr-flg-b",
+      "col-hr-events-actv-pyrl-flg"
+    ]
+  },
+  {
+    "id": "p2",
+    "problem": "What's our net VAT position? Take the VAT we paid on purchases minus the VAT we collected from customers. Only include transactions where the posted flag is true, and exclude any that were reversed or cancelled.",
+    "sql": "SELECT ROUND(SUM(vat_amt_a - vat_amt_b), 2) FROM finance_events WHERE rev_flg = 0 AND cncl_flg = 0 AND post_flg = 1",
+    "answer": "57122.23",
+    "answer_type": "close_number",
+    "tests": "Agent must pick input_vat_amount (paid on purchases) vs output_vat_amount (collected from customers), understand the direction, AND filter by is_posted/is_reversed/is_cancelled correctly.",
+    "required_columns": [
+      "col-finance-events-vat-amt-a",
+      "col-finance-events-cncl-flg",
+      "col-finance-events-post-flg",
+      "col-finance-events-rev-flg",
+      "col-finance-events-vat-amt-b"
+    ],
+    "confusing_columns": []
+  },
+  {
+    "id": "p3",
+    "problem": "How many rows in support_events had both their first-response SLA and resolution SLA breached? Exclude test and duplicate tickets. Count all rows, not just current records.",
+    "sql": "SELECT COUNT(*) FROM support_events WHERE sla_brch_flg = 1 AND sla_brch_fst_flg = 1 AND test_flg = 0 AND dup_flg = 0",
+    "answer": "29",
+    "answer_type": "exact_number",
+    "tests": "Agent must distinguish is_sla_breached (resolution SLA) from is_first_response_sla_breached (first response SLA). Must also correctly filter is_test and is_duplicate.",
+    "required_columns": [
+      "col-support-events-dup-flg",
+      "col-support-events-sla-brch-fst-flg",
+      "col-support-events-sla-brch-flg",
+      "col-support-events-test-flg"
+    ],
+    "confusing_columns": []
+  },
+  {
+    "id": "p4",
+    "problem": "How many engineering events breached a contractual SLA and have a postmortem required but not yet completed? Exclude deleted and test events.",
+    "sql": "SELECT COUNT(*) FROM engineering_events WHERE svc_brch_a = 1 AND del_flg = 0 AND test_flg = 0 AND pm_flg_a = 1 AND pm_flg_b = 0",
+    "answer": "15",
+    "answer_type": "exact_number",
+    "tests": "Agent must pick sla_breached (contractual) not slo_breached (internal). Must distinguish requires_postmortem (policy trigger) from postmortem_completed (done flag). Must filter is_deleted and is_test_event.",
+    "required_columns": [
+      "col-engineering-events-del-flg",
+      "col-engineering-events-test-flg",
+      "col-engineering-events-pm-flg-b",
+      "col-engineering-events-pm-flg-a",
+      "col-engineering-events-svc-brch-a"
+    ],
+    "confusing_columns": [
+      "col-engineering-events-svc-brch-b"
+    ]
+  },
+  {
+    "id": "p5",
+    "problem": "How many finance events were posted to the ledger, then reversed, but are still showing as on hold with a dispute?",
+    "sql": "SELECT COUNT(*) FROM finance_events WHERE rev_flg = 1 AND post_flg = 1 AND hold_flg = 1 AND disp_flg = 1",
+    "answer": "38",
+    "answer_type": "exact_number",
+    "tests": "Agent must understand is_reversed (has offsetting entries) vs is_cancelled (never posted). Must also correctly use is_posted, is_on_hold, and is_dispute.",
+    "required_columns": [
+      "col-finance-events-disp-flg",
+      "col-finance-events-hold-flg",
+      "col-finance-events-post-flg",
+      "col-finance-events-rev-flg"
+    ],
+    "confusing_columns": [
+      "col-finance-events-cncl-flg"
+    ]
+  },
+  {
+    "id": "p6",
+    "problem": "What's the average actual engineering effort in hours for emergency, unplanned, production-impacting events? Only real events.",
+    "sql": "SELECT ROUND(AVG(eff_hrs_a), 2) FROM engineering_events WHERE emrg_flg = 1 AND plnd_flg = 0 AND prod_imp_flg = 1 AND del_flg = 0 AND test_flg = 0",
+    "answer": "484.92",
+    "answer_type": "close_number",
+    "tests": "Agent must pick actual_effort_hours (what happened) not estimated_effort_hours (what was planned). Must correctly combine is_emergency, is_planned, is_production_impacting filters.",
+    "required_columns": [
+      "col-engineering-events-eff-hrs-a",
+      "col-engineering-events-del-flg",
+      "col-engineering-events-emrg-flg",
+      "col-engineering-events-plnd-flg",
+      "col-engineering-events-prod-imp-flg",
+      "col-engineering-events-test-flg"
+    ],
+    "confusing_columns": [
+      "col-engineering-events-eff-hrs-e"
+    ]
+  },
+  {
+    "id": "p7",
+    "problem": "How many closed-lost deals are there in sales? I mean deals that reached a terminal stage but were not won.",
+    "sql": "SELECT COUNT(*) FROM sales_events WHERE cls_flg = 1 AND won_flg = 0",
+    "answer": "123",
+    "answer_type": "exact_number",
+    "tests": "Agent must understand is_closed (any terminal stage) vs is_won (specifically won). Closed but not won = lost. The distinction requires definitions.",
+    "required_columns": [
+      "col-sales-events-cls-flg",
+      "col-sales-events-won-flg"
+    ],
+    "confusing_columns": []
+  },
+  {
+    "id": "p8",
+    "problem": "How many legal matters has the insurance carrier formally accepted AND that are under court seal AND where the board has been notified?",
+    "sql": "SELECT COUNT(*) FROM legal_events WHERE ins_flg_a = 1 AND seal_flg_a = 1 AND brd_flg_a = 1",
+    "answer": "54",
+    "answer_type": "exact_number",
+    "tests": "Agent must pick is_insurance_claim_accepted (carrier accepted) not is_covered_by_insurance (intent). Must pick is_sealed (court order) not is_nda_in_place (contractual). Must pick board_notified (completion) not requires_board_notification (policy trigger).",
+    "required_columns": [
+      "col-legal-events-brd-flg-a",
+      "col-legal-events-ins-flg-a",
+      "col-legal-events-seal-flg-a"
+    ],
+    "confusing_columns": [
+      "col-legal-events-ins-flg-b",
+      "col-legal-events-seal-flg-b",
+      "col-legal-events-brd-flg-b"
+    ]
+  },
+  {
+    "id": "p9",
+    "problem": "What's the average time to resolve SLA-breached support tickets where the first response was also late? Exclude test and duplicate tickets. Give me the answer in hours.",
+    "sql": "SELECT ROUND(AVG(ttm_sec_a) / 3600.0, 2) FROM support_events WHERE sla_brch_flg = 1 AND sla_brch_fst_flg = 1 AND test_flg = 0 AND dup_flg = 0",
+    "answer": "1.81",
+    "answer_type": "close_number",
+    "tests": "Agent must use time_to_resolution_sec (not time_to_close_sec or time_to_first_response_sec). Must correctly distinguish is_sla_breached from is_first_response_sla_breached and apply both.",
+    "required_columns": [
+      "col-support-events-dup-flg",
+      "col-support-events-sla-brch-fst-flg",
+      "col-support-events-sla-brch-flg",
+      "col-support-events-test-flg",
+      "col-support-events-ttm-sec-a"
+    ],
+    "confusing_columns": [
+      "col-support-events-ttm-sec-b",
+      "col-support-events-ttm-sec-c"
+    ]
+  },
+  {
+    "id": "p10",
+    "problem": "How many finance transactions are settled but still have money outstanding and haven't been reversed or cancelled?",
+    "sql": "SELECT COUNT(*) FROM finance_events WHERE stl_ts IS NOT NULL AND outstd_amt > 0 AND rev_flg = 0 AND cncl_flg = 0",
+    "answer": "127",
+    "answer_type": "exact_number",
+    "tests": "Agent must use settled_at (settlement timestamp) not settled_amount. Must use outstanding_amount correctly. Must filter out reversed (offsetting entries) and cancelled (never posted) using the right flags.",
+    "required_columns": [
+      "col-finance-events-cncl-flg",
+      "col-finance-events-rev-flg",
+      "col-finance-events-outstd-amt",
+      "col-finance-events-stl-ts"
+    ],
+    "confusing_columns": [
+      "col-finance-events-stl-amt"
+    ]
+  },
+  {
+    "id": "p11",
+    "problem": "What's the average days to close for deals that were lost? I mean from opportunity creation to close, not from first contact.",
+    "sql": "SELECT ROUND(AVG(days_cls), 1) FROM sales_events WHERE cls_flg = 1 AND won_flg = 0",
+    "answer": "168.1",
+    "answer_type": "close_number",
+    "tests": "Agent must pick days_to_close (from opp creation) not sales_cycle_days (from first contact). Must correctly filter to lost deals using is_closed and is_won.",
+    "required_columns": [
+      "col-sales-events-days-cls",
+      "col-sales-events-cls-flg",
+      "col-sales-events-won-flg"
+    ],
+    "confusing_columns": [
+      "col-sales-events-days-cyc"
+    ]
+  },
+  {
+    "id": "p12",
+    "problem": "How many production engineering events had a contractual SLA breach and the postmortem is done?",
+    "sql": "SELECT COUNT(*) FROM engineering_events WHERE svc_brch_a = 1 AND del_flg = 0 AND test_flg = 0 AND pm_flg_b = 1",
+    "answer": "33",
+    "answer_type": "exact_number",
+    "tests": "Agent must use sla_breached (contractual) not slo_breached (internal). Must use postmortem_completed (done) not requires_postmortem (needed). Must filter production events correctly.",
+    "required_columns": [
+      "col-engineering-events-del-flg",
+      "col-engineering-events-test-flg",
+      "col-engineering-events-pm-flg-b",
+      "col-engineering-events-svc-brch-a"
+    ],
+    "confusing_columns": [
+      "col-engineering-events-svc-brch-b",
+      "col-engineering-events-pm-flg-a"
+    ]
+  },
+  {
+    "id": "p13",
+    "problem": "How many finance events were cancelled before posting \u2014 meaning they never hit the ledger \u2014 and also weren't reversed?",
+    "sql": "SELECT COUNT(*) FROM finance_events WHERE cncl_flg = 1 AND post_flg = 0 AND rev_flg = 0",
+    "answer": "64",
+    "answer_type": "exact_number",
+    "tests": "Agent must understand the posting lifecycle: is_cancelled (pre-posting, no ledger), is_posted (hit the ledger), is_reversed (post-posting offset). Three flags, each with distinct meaning.",
+    "required_columns": [
+      "col-finance-events-cncl-flg",
+      "col-finance-events-post-flg",
+      "col-finance-events-rev-flg"
+    ],
+    "confusing_columns": []
+  },
+  {
+    "id": "p14",
+    "problem": "For HR, what's the average merit-only raise? I don't want market adjustments or promotion bumps mixed in. Give me the decimal.",
+    "sql": "SELECT ROUND(AVG(incr_pct_m), 4) FROM hr_events WHERE incr_pct_m IS NOT NULL",
+    "answer": "0.4832",
+    "answer_type": "close_number",
+    "tests": "Agent must pick merit_increase_pct (merit only, 0-1) not salary_change_pct (includes market + promo, 0-100) and not market_adjust_pct or promotion_increase_pct. Four similar columns to disambiguate.",
+    "required_columns": [
+      "col-hr-events-incr-pct-m"
+    ],
+    "confusing_columns": [
+      "col-hr-events-incr-pct-s",
+      "col-hr-events-incr-pct-k",
+      "col-hr-events-incr-pct-p"
+    ]
+  },
+  {
+    "id": "p15",
+    "problem": "What's the total cash refunds plus account credits that support gave to customers? Add both together.",
+    "sql": "SELECT ROUND(SUM(rfnd_amt) + SUM(cr_amt), 2) FROM support_events",
+    "answer": "24605268.50",
+    "answer_type": "close_number",
+    "tests": "Agent must find BOTH refund_amount_usd (cash) AND credit_issued_usd (account credit) and sum them. Must not use billing_adjustment_usd or net_support_revenue_usd. Requires understanding all the 'money back' columns.",
+    "required_columns": [
+      "col-support-events-cr-amt",
+      "col-support-events-rfnd-amt"
+    ],
+    "confusing_columns": [
+      "col-support-events-adj-amt",
+      "col-support-events-net-rev-amt"
+    ]
+  },
+  {
+    "id": "p16",
+    "problem": "What's the average contracted tooling cost minus the average list price for engineering? I want to know how much we save per tool vs sticker price. Real events only.",
+    "sql": "SELECT ROUND(AVG(tool_prc_a) - AVG(tool_prc_l), 2) FROM engineering_events WHERE del_flg = 0 AND test_flg = 0",
+    "answer": "2465.13",
+    "answer_type": "close_number",
+    "tests": "Agent must use actual_price_tooling_usd (contracted) and list_price_tooling_usd (published). Must not confuse with actual_cost_usd or budget_cost_usd. Multiple cost/price columns to disambiguate.",
+    "required_columns": [
+      "col-engineering-events-tool-prc-a",
+      "col-engineering-events-del-flg",
+      "col-engineering-events-test-flg",
+      "col-engineering-events-tool-prc-l"
+    ],
+    "confusing_columns": [
+      "col-engineering-events-cst-actl",
+      "col-engineering-events-cst-bdgt"
+    ]
+  },
+  {
+    "id": "p17",
+    "problem": "How many support tickets are from high-urgency situations with churn risk where the resolution SLA was breached?",
+    "sql": "SELECT COUNT(*) FROM support_events WHERE urg_scr > 0.7 AND chrn_flg = 1 AND sla_brch_flg = 1",
+    "answer": "111",
+    "answer_type": "exact_number",
+    "tests": "Agent must use urgency_score (ML-derived 0-1) not priority (human categorical). Must use is_churn_risk_flag (threshold boolean) not churn_risk_score (continuous). Must use is_sla_breached (resolution) not is_first_response_sla_breached.",
+    "required_columns": [
+      "col-support-events-chrn-flg",
+      "col-support-events-sla-brch-flg",
+      "col-support-events-urg-scr"
+    ],
+    "confusing_columns": [
+      "col-support-events-chrn-scr",
+      "col-support-events-pri-cd"
+    ]
+  },
+  {
+    "id": "p18",
+    "problem": "How many finance transactions are flagged as both early payment and late payment? Also tell me how many are on hold with a dispute.",
+    "sql": "SELECT COUNT(*) FROM finance_events WHERE pmt_flg_a = 1 AND pmt_flg_b = 1",
+    "answer": "129",
+    "answer_type": "exact_number",
+    "tests": "Agent must correctly identify is_early_payment and is_late_payment as mutually exclusive flags that shouldn't both be true. Also involves is_on_hold and is_dispute as additional flags to understand.",
+    "required_columns": [
+      "col-finance-events-pmt-flg-a",
+      "col-finance-events-pmt-flg-b"
+    ],
+    "confusing_columns": []
+  },
+  {
+    "id": "p19",
+    "problem": "What's the median service latency for production systems, and how does it compare to tail latency? Give me the average of the p50 values.",
+    "sql": "SELECT ROUND(AVG(lat_ms_p50), 2) FROM engineering_events WHERE del_flg = 0 AND test_flg = 0 AND lat_ms_p50 IS NOT NULL",
+    "answer": "504.83",
+    "answer_type": "close_number",
+    "tests": "Agent must pick p50_latency_ms (median) not p99_latency_ms (tail). Must filter production events via is_deleted and is_test_event.",
+    "required_columns": [
+      "col-engineering-events-del-flg",
+      "col-engineering-events-test-flg",
+      "col-engineering-events-lat-ms-p50"
+    ],
+    "confusing_columns": [
+      "col-engineering-events-lat-ms-p99"
+    ]
+  },
+  {
+    "id": "p20",
+    "problem": "What's the total financial amount in our reporting currency for transactions that are posted, not reversed, and not cancelled?",
+    "sql": "SELECT ROUND(SUM(amt_func), 2) FROM finance_events WHERE amt_func IS NOT NULL AND post_flg = 1 AND rev_flg = 0 AND cncl_flg = 0",
+    "answer": "2988820.03",
+    "answer_type": "close_number",
+    "tests": "Agent must pick functional_amount (reporting currency) not gross_amount (transaction currency). Must correctly apply is_posted, is_reversed, is_cancelled filters.",
+    "required_columns": [
+      "col-finance-events-amt-func",
+      "col-finance-events-cncl-flg",
+      "col-finance-events-post-flg",
+      "col-finance-events-rev-flg"
+    ],
+    "confusing_columns": [
+      "col-finance-events-amt-gross"
+    ]
+  },
+  {
+    "id": "p21",
+    "problem": "How many marketing events were the very first touchpoint in the conversion path AND actually resulted in a conversion? Exclude bot traffic and test events.",
+    "sql": "SELECT COUNT(*) FROM marketing_events WHERE fst_touch_flg = 1 AND conv_event_flg = 1 AND bot_traffic_flg = 0 AND test_event_flg = 0",
+    "answer": "36",
+    "answer_type": "exact_number",
+    "tests": "Agent must use is_first_touch (first touchpoint in path) not is_last_touch (final touchpoint before conversion). Must also use is_conversion_event (actual conversion happened) not is_attributed (has attribution credit). Must filter bot traffic and test events.",
+    "required_columns": [
+      "col-marketing-events-fst-touch-flg",
+      "col-marketing-events-conv-event-flg",
+      "col-marketing-events-bot-traffic-flg",
+      "col-marketing-events-test-event-flg"
+    ],
+    "confusing_columns": [
+      "col-marketing-events-last-touch-flg",
+      "col-marketing-events-attributed-flg"
+    ]
+  },
+  {
+    "id": "p22",
+    "problem": "What's the average product discount as a decimal ratio (0 to 1) for active, non-test products? Give me the value as a proportion, not a percentage.",
+    "sql": "SELECT ROUND(AVG(disc_rate), 4) FROM product_events WHERE active_flg = 1 AND test_rec_flg = 0 AND disc_rate IS NOT NULL",
+    "answer": "0.5189",
+    "answer_type": "close_number",
+    "tests": "Agent must use discount_rate (0-1 decimal ratio) not discount_pct (0-100 percentage scale). Both columns exist and represent the same underlying metric in different units. Must filter by is_active and is_test_record.",
+    "required_columns": [
+      "col-product-events-disc-rate",
+      "col-product-events-active-flg",
+      "col-product-events-test-rec-flg"
+    ],
+    "confusing_columns": [
+      "col-product-events-disc-rt"
+    ]
+  },
+  {
+    "id": "p23",
+    "problem": "What is the total ARR impact from expansion deals that were won? Exclude deleted records.",
+    "sql": "SELECT ROUND(SUM(arr_imp_amt), 2) FROM sales_events WHERE expansion_flg = 1 AND won_flg = 1 AND del_flg = 0",
+    "answer": "3922877.34",
+    "answer_type": "close_number",
+    "tests": "Agent must use arr_impact_amount (change in annual recurring revenue) not acv_amount (annual contract value) or tcv_amount (total contract value). Must correctly combine is_expansion (upsell/cross-sell) with is_won. Must exclude deleted.",
+    "required_columns": [
+      "col-sales-events-arr-imp-amt",
+      "col-sales-events-expansion-flg",
+      "col-sales-events-won-flg",
+      "col-sales-events-del-flg"
+    ],
+    "confusing_columns": [
+      "col-sales-events-acv-amt",
+      "col-sales-events-tcv-amt",
+      "col-sales-events-mrr-imp-amt"
+    ]
+  },
+  {
+    "id": "p24",
+    "problem": "How many engineering events breached an internal SLO but did NOT breach the contractual SLA? Only count real, non-deleted events.",
+    "sql": "SELECT COUNT(*) FROM engineering_events WHERE svc_brch_b = 1 AND svc_brch_a = 0 AND del_flg = 0 AND test_flg = 0",
+    "answer": "35",
+    "answer_type": "exact_number",
+    "tests": "Agent must distinguish slo_breached (internal service level objective, error budget exhausted) from sla_breached (contractual commitment). The question asks for SLO breached but SLA not breached. Must exclude deleted and test events.",
+    "required_columns": [
+      "col-engineering-events-svc-brch-b",
+      "col-engineering-events-svc-brch-a",
+      "col-engineering-events-del-flg",
+      "col-engineering-events-test-flg"
+    ],
+    "confusing_columns": []
+  },
+  {
+    "id": "p25",
+    "problem": "What is the average ticket complexity score for support tickets where there is a churn risk flag AND the resolution SLA was breached? Exclude test and duplicate tickets.",
+    "sql": "SELECT ROUND(AVG(cmplx_scr), 2) FROM support_events WHERE chrn_flg = 1 AND sla_brch_flg = 1 AND test_flg = 0 AND dup_flg = 0 AND cmplx_scr IS NOT NULL",
+    "answer": "2.07",
+    "answer_type": "close_number",
+    "tests": "Agent must use complexity_score (not urgency_score, which is ML-derived urgency). Must use is_churn_risk_flag (boolean) not churn_risk_score (continuous). Must use is_sla_breached (resolution SLA) not is_first_response_sla_breached.",
+    "required_columns": [
+      "col-support-events-cmplx-scr",
+      "col-support-events-chrn-flg",
+      "col-support-events-sla-brch-flg",
+      "col-support-events-test-flg",
+      "col-support-events-dup-flg"
+    ],
+    "confusing_columns": [
+      "col-support-events-urg-scr",
+      "col-support-events-chrn-scr"
+    ]
+  },
+  {
+    "id": "p26",
+    "problem": "What is the average expected loss value for active, high-priority legal matters? Expected loss is the risk-weighted exposure figure.",
+    "sql": "SELECT ROUND(AVG(expected_loss_value), 2) FROM legal_events WHERE high_pri_flg = 1 AND active_flg = 1 AND expected_loss_value IS NOT NULL",
+    "answer": "475.44",
+    "answer_type": "close_number",
+    "tests": "Agent must use expected_loss_value (probability-weighted: claim_net * probability_of_loss) not claim_amount_net (raw exposure) or reserve_amount (accounting provision). Must use is_high_priority (GC flagged) not is_material (disclosure threshold). Must filter active matters.",
+    "required_columns": [
+      "col-legal-events-expected-loss-value",
+      "col-legal-events-high-pri-flg",
+      "col-legal-events-active-flg"
+    ],
+    "confusing_columns": [
+      "col-legal-events-claim-amt-net",
+      "col-legal-events-rsrv-amt",
+      "col-legal-events-mtrl-flg"
+    ]
+  },
+  {
+    "id": "p27",
+    "problem": "How many active employees are in critical roles AND flagged as flight risks? I need the count of people who are both business-critical and at risk of leaving.",
+    "sql": "SELECT COUNT(*) FROM hr_events WHERE critical_role_flg = 1 AND flight_risk_flg = 1 AND actv_flg = 1",
+    "answer": "50",
+    "answer_type": "exact_number",
+    "tests": "Agent must use is_critical_role (Talent Management designation, has succession plan) not is_high_potential (HiPo designation). Must use is_flight_risk (human-assessed flag) not flight_risk_score (continuous model output) or attrition_risk_category (bucketed). Must use is_active (employment status) not is_on_payroll.",
+    "required_columns": [
+      "col-hr-events-critical-role-flg",
+      "col-hr-events-flight-risk-flg",
+      "col-hr-events-actv-flg"
+    ],
+    "confusing_columns": [
+      "col-hr-events-hi-pot-flg",
+      "col-hr-events-flight-risk-scr",
+      "col-hr-events-actv-pyrl-flg"
+    ]
+  },
+  {
+    "id": "p28",
+    "problem": "What is the total outstanding amount for finance transactions that are more than 90 days past due, have been posted to the ledger, and were neither reversed nor cancelled?",
+    "sql": "SELECT ROUND(SUM(outstd_amt), 2) FROM finance_events WHERE days_past_due > 90 AND post_flg = 1 AND rev_flg = 0 AND cncl_flg = 0 AND outstd_amt > 0",
+    "answer": "2656558.64",
+    "answer_type": "close_number",
+    "tests": "Agent must use outstanding_amount (remaining unpaid balance) not settled_amount (what has been paid). Must use days_past_due (overdue days) not days_payable_outstanding (receipt to payment). Must correctly apply is_posted, is_reversed, is_cancelled lifecycle filters.",
+    "required_columns": [
+      "col-finance-events-outstd-amt",
+      "col-finance-events-days-past-due",
+      "col-finance-events-post-flg",
+      "col-finance-events-rev-flg",
+      "col-finance-events-cncl-flg"
+    ],
+    "confusing_columns": [
+      "col-finance-events-stl-amt",
+      "col-finance-events-days-payable-outstd"
+    ]
+  },
+  {
+    "id": "p29",
+    "problem": "What is the average change failure rate for customer-facing engineering services? Only include real events (no deleted, no test).",
+    "sql": "SELECT ROUND(AVG(chg_failure_rate_rt), 2) FROM engineering_events WHERE cust_facing_flg = 1 AND del_flg = 0 AND test_flg = 0 AND chg_failure_rate_rt IS NOT NULL",
+    "answer": "52.84",
+    "answer_type": "close_number",
+    "tests": "Agent must use change_failure_rate (DORA metric, pct of deployments requiring rollback/hotfix) not error_rate_pct or error_rate_ratio. Must use is_customer_facing (external customers) not is_production_impacting (may include internal). Must filter deleted and test.",
+    "required_columns": [
+      "col-engineering-events-chg-failure-rate-rt",
+      "col-engineering-events-cust-facing-flg",
+      "col-engineering-events-del-flg",
+      "col-engineering-events-test-flg"
+    ],
+    "confusing_columns": [
+      "col-engineering-events-error-rate-rt",
+      "col-engineering-events-prod-imp-flg"
+    ]
+  },
+  {
+    "id": "p30",
+    "problem": "What is the total attributed revenue from retargeting campaigns that actually converted? Exclude bot traffic and test events.",
+    "sql": "SELECT ROUND(SUM(attributed_rev), 2) FROM marketing_events WHERE retargeting_flg = 1 AND conv_event_flg = 1 AND bot_traffic_flg = 0 AND test_event_flg = 0",
+    "answer": "1920814.71",
+    "answer_type": "close_number",
+    "tests": "Agent must use attributed_revenue (model-assigned portion) not gross_revenue (total before deductions) or net_revenue (after returns). Must use is_retargeting (re-engaged users) and is_conversion_event (actual conversion). Must exclude bot_traffic and test.",
+    "required_columns": [
+      "col-marketing-events-attributed-rev",
+      "col-marketing-events-retargeting-flg",
+      "col-marketing-events-conv-event-flg",
+      "col-marketing-events-bot-traffic-flg",
+      "col-marketing-events-test-event-flg"
+    ],
+    "confusing_columns": [
+      "col-marketing-events-gross-rev",
+      "col-marketing-events-net-rev"
+    ]
+  },
+  {
+    "id": "p31",
+    "problem": "What is the average annual inventory turnover for products where current stock is below the reorder point? Active products only, exclude test records.",
+    "sql": "SELECT ROUND(AVG(inventory_turnover_annual), 2) FROM product_events WHERE units_on_hand < reorder_point AND active_flg = 1 AND test_rec_flg = 0 AND inventory_turnover_annual IS NOT NULL",
+    "answer": "476.55",
+    "answer_type": "close_number",
+    "tests": "Agent must use units_on_hand (current stock) not units_available (after allocations) or units_allocated. Must compare against reorder_point (not safety_stock_units, which is the buffer quantity). Must use inventory_turnover_annual as the metric.",
+    "required_columns": [
+      "col-product-events-inventory-turnover-annual",
+      "col-product-events-units-on-hand",
+      "col-product-events-reorder-point",
+      "col-product-events-active-flg",
+      "col-product-events-test-rec-flg"
+    ],
+    "confusing_columns": [
+      "col-product-events-units-available",
+      "col-product-events-safety-stock-units"
+    ]
+  },
+  {
+    "id": "p32",
+    "problem": "How many sales deals were reviewed by deal desk but have NOT been approved? Exclude deleted records.",
+    "sql": "SELECT COUNT(*) FROM sales_events WHERE deal_desk_reviewed_flg = 1 AND appr_flg = 0 AND del_flg = 0",
+    "answer": "69",
+    "answer_type": "exact_number",
+    "tests": "Agent must use is_deal_desk_reviewed (deal desk scrutiny completed) with is_approved = false. Must not confuse is_approved with is_forecast_commit or is_pipeline. Must exclude deleted.",
+    "required_columns": [
+      "col-sales-events-deal-desk-reviewed-flg",
+      "col-sales-events-appr-flg",
+      "col-sales-events-del-flg"
+    ],
+    "confusing_columns": [
+      "col-sales-events-fcst-commit-flg",
+      "col-sales-events-req-lgl-review"
+    ]
+  },
+  {
+    "id": "p33",
+    "problem": "How much more does an average won sales deal bring in compared to an average legal settlement payout? Calculate the average net deal amount for won deals (excluding deleted) minus the average settlement amount actually paid for active legal matters with payouts.",
+    "sql": "SELECT ROUND((SELECT AVG(net_deal_amt) FROM sales_events WHERE won_flg = 1 AND del_flg = 0 AND net_deal_amt IS NOT NULL) - (SELECT AVG(stlmt_amt_paid) FROM legal_events WHERE active_flg = 1 AND stlmt_amt_paid IS NOT NULL AND stlmt_amt_paid > 0), 2)",
+    "answer": "380.88",
+    "answer_type": "close_number",
+    "tests": "Cross-domain problem requiring sales net_deal_amount (final recognized value after deductions) and legal settlement_amount_paid (actual disbursement). Must not use gross_deal_amount for sales or settlement_amount_agreed for legal. Requires subqueries to compute each average independently.",
+    "required_columns": [
+      "col-sales-events-net-deal-amt",
+      "col-sales-events-won-flg",
+      "col-sales-events-del-flg",
+      "col-legal-events-stlmt-amt-paid",
+      "col-legal-events-active-flg"
+    ],
+    "confusing_columns": [
+      "col-sales-events-gross-deal-amt",
+      "col-legal-events-stlmt-amt-agreed",
+      "col-legal-events-judgment-amt"
+    ]
+  },
+  {
+    "id": "p34",
+    "problem": "How many active legal matters require board notification per governance policy but the board has NOT yet been notified?",
+    "sql": "SELECT COUNT(*) FROM legal_events WHERE brd_flg_b = 1 AND brd_flg_a = 0 AND active_flg = 1",
+    "answer": "62",
+    "answer_type": "exact_number",
+    "tests": "Agent must use requires_board_notification (policy trigger based on thresholds) with board_notified = false (completion tracking). The two flags are a_b pair where one is the trigger and the other is the action. Must filter to active matters.",
+    "required_columns": [
+      "col-legal-events-brd-flg-b",
+      "col-legal-events-brd-flg-a",
+      "col-legal-events-active-flg"
+    ],
+    "confusing_columns": [
+      "col-legal-events-disclosed-flg",
+      "col-legal-events-mtrl-flg"
+    ]
+  },
+  {
+    "id": "p35",
+    "problem": "What is the total early payment discount amount captured on transactions where early payment actually occurred, the transaction was posted, and it was neither reversed nor cancelled?",
+    "sql": "SELECT ROUND(SUM(early_pmt_disc_amt), 2) FROM finance_events WHERE pmt_flg_a = 1 AND post_flg = 1 AND rev_flg = 0 AND cncl_flg = 0 AND early_pmt_disc_amt IS NOT NULL",
+    "answer": "1170782.41",
+    "answer_type": "close_number",
+    "tests": "Agent must use early_payment_discount_amount (the specific early-pay discount) not discount_amount (general discounts including volume/trade). Must use is_early_payment (paid within discount window) not is_late_payment. Must apply posting lifecycle filters.",
+    "required_columns": [
+      "col-finance-events-early-pmt-disc-amt",
+      "col-finance-events-pmt-flg-a",
+      "col-finance-events-post-flg",
+      "col-finance-events-rev-flg",
+      "col-finance-events-cncl-flg"
+    ],
+    "confusing_columns": [
+      "col-finance-events-disc-amt",
+      "col-finance-events-pmt-flg-b"
+    ]
+  },
+  {
+    "id": "p36",
+    "problem": "How many engineering events had their estimated effort hours exceed the actual effort hours (i.e., the work was overestimated)? Only real, non-deleted events.",
+    "sql": "SELECT COUNT(*) FROM engineering_events WHERE eff_hrs_e > eff_hrs_a AND del_flg = 0 AND test_flg = 0 AND eff_hrs_e IS NOT NULL AND eff_hrs_a IS NOT NULL",
+    "answer": "70",
+    "answer_type": "exact_number",
+    "tests": "Agent must correctly identify estimated_effort_hours (planning estimate from story points) vs actual_effort_hours (time-tracking logged hours). The question asks for estimated > actual, meaning overestimation. Must not swap the comparison direction.",
+    "required_columns": [
+      "col-engineering-events-eff-hrs-e",
+      "col-engineering-events-eff-hrs-a",
+      "col-engineering-events-del-flg",
+      "col-engineering-events-test-flg"
+    ],
+    "confusing_columns": [
+      "col-engineering-events-story-points"
+    ]
+  },
+  {
+    "id": "p37",
+    "problem": "What is the total net revenue from products that are both featured AND on promotion? Exclude test records.",
+    "sql": "SELECT ROUND(SUM(net_rev), 2) FROM product_events WHERE featured_flg = 1 AND promotional_flg = 1 AND test_rec_flg = 0 AND net_rev IS NOT NULL",
+    "answer": "3257081.25",
+    "answer_type": "close_number",
+    "tests": "Agent must use net_revenue (after returns/discounts/COGS) not gross_revenue (before deductions). Must use is_featured (merchandising flag) AND is_promotional (price promotion active). Must not confuse with is_bundled or is_new_product.",
+    "required_columns": [
+      "col-product-events-net-rev",
+      "col-product-events-featured-flg",
+      "col-product-events-promotional-flg",
+      "col-product-events-test-rec-flg"
+    ],
+    "confusing_columns": [
+      "col-product-events-gross-rev"
+    ]
+  },
+  {
+    "id": "p38",
+    "problem": "How many support tickets were resolved on the first contact but the customer still gave a CSAT score below 3? Exclude test and duplicate tickets.",
+    "sql": "SELECT COUNT(*) FROM support_events WHERE fst_ctct_rslvd_flg = 1 AND csat_scr < 3 AND test_flg = 0 AND dup_flg = 0 AND csat_scr IS NOT NULL",
+    "answer": "37",
+    "answer_type": "exact_number",
+    "tests": "Agent must use is_first_contact_resolved (resolved without follow-up) not is_resolved (general resolution flag). Must use csat_score (customer satisfaction survey result) not effort_score or sentiment_score. Must correctly filter test and duplicate.",
+    "required_columns": [
+      "col-support-events-fst-ctct-rslvd-flg",
+      "col-support-events-csat-scr",
+      "col-support-events-test-flg",
+      "col-support-events-dup-flg"
+    ],
+    "confusing_columns": [
+      "col-support-events-rslvd-flg",
+      "col-support-events-effort-scr",
+      "col-support-events-sent-scr"
+    ]
+  },
+  {
+    "id": "p39",
+    "problem": "For legal matters where the insurance carrier has formally accepted coverage, what is the net settlement exposure? Calculate: total settlement amounts paid minus total actual insurance recoveries.",
+    "sql": "SELECT ROUND(SUM(stlmt_amt_paid) - SUM(ins_recovery_actl), 2) FROM legal_events WHERE ins_flg_a = 1 AND stlmt_amt_paid IS NOT NULL AND ins_recovery_actl IS NOT NULL",
+    "answer": "11775706.77",
+    "answer_type": "close_number",
+    "tests": "Agent must use is_insurance_claim_accepted (carrier accepted) not is_covered_by_insurance (intent to claim). Must use settlement_amount_paid (actual disbursement) not settlement_amount_agreed (negotiated but not yet paid). Must use insurance_recovery_actual (confirmed) not insurance_recovery_expected (forecast).",
+    "required_columns": [
+      "col-legal-events-ins-flg-a",
+      "col-legal-events-stlmt-amt-paid",
+      "col-legal-events-ins-recovery-actl"
+    ],
+    "confusing_columns": [
+      "col-legal-events-ins-flg-b",
+      "col-legal-events-stlmt-amt-agreed",
+      "col-legal-events-ins-recovery-expected"
+    ]
+  },
+  {
+    "id": "p40",
+    "problem": "What is the average estimated commission amount for won sales deals that required legal review? Exclude deleted records.",
+    "sql": "SELECT ROUND(AVG(est_commission_amt), 2) FROM sales_events WHERE won_flg = 1 AND req_lgl_review = 1 AND del_flg = 0 AND est_commission_amt IS NOT NULL",
+    "answer": "45733.45",
+    "answer_type": "close_number",
+    "tests": "Agent must use estimated_commission_amount (calculated payout) not commission_base_amount (the base the rate is applied to) or commission_rate. Must use requires_legal_review (legal sign-off needed) not requires_security_review. Must filter won and not deleted.",
+    "required_columns": [
+      "col-sales-events-est-commission-amt",
+      "col-sales-events-won-flg",
+      "col-sales-events-req-lgl-review",
+      "col-sales-events-del-flg"
+    ],
+    "confusing_columns": [
+      "col-sales-events-commission-base-amt",
+      "col-sales-events-req-security-review"
+    ]
+  },
+  {
+    "id": "p41",
+    "problem": "What is the average Return on Ad Spend for brand campaigns that received attribution credit? Exclude bot traffic and test events.",
+    "sql": "SELECT ROUND(AVG(roas), 2) FROM marketing_events WHERE brand_cmpgn_flg = 1 AND attributed_flg = 1 AND bot_traffic_flg = 0 AND test_event_flg = 0 AND roas IS NOT NULL",
+    "answer": "446.44",
+    "answer_type": "close_number",
+    "tests": "Agent must use roas (return on ad spend = gross_revenue / gross_spend) as the metric. Must use is_brand_campaign (brand awareness objective) not is_paid (general paid media). Must use is_attributed (has attribution credit) not is_conversion_event (actual conversion). Must filter bot and test.",
+    "required_columns": [
+      "col-marketing-events-roas",
+      "col-marketing-events-brand-cmpgn-flg",
+      "col-marketing-events-attributed-flg",
+      "col-marketing-events-bot-traffic-flg",
+      "col-marketing-events-test-event-flg"
+    ],
+    "confusing_columns": [
+      "col-marketing-events-cmpgn-roi-rt",
+      "col-marketing-events-paid-flg"
+    ]
+  },
+  {
+    "id": "p42",
+    "problem": "What is the average total actual annual compensation for active employees who are high-potential but NOT in critical roles?",
+    "sql": "SELECT ROUND(AVG(total_comp_annual_actl), 2) FROM hr_events WHERE hi_pot_flg = 1 AND critical_role_flg = 0 AND actv_flg = 1 AND total_comp_annual_actl IS NOT NULL",
+    "answer": "48725.82",
+    "answer_type": "close_number",
+    "tests": "Agent must use total_comp_annual_actual (cash actually disbursed: salary + bonus + awards) not total_comp_annual_target (planning metric including equity). Must use is_high_potential (HiPo designation) not is_flight_risk. Must use is_critical_role = false to exclude critical roles.",
+    "required_columns": [
+      "col-hr-events-total-comp-annual-actl",
+      "col-hr-events-hi-pot-flg",
+      "col-hr-events-critical-role-flg",
+      "col-hr-events-actv-flg"
+    ],
+    "confusing_columns": [
+      "col-hr-events-total-comp-annual-tgt",
+      "col-hr-events-flight-risk-flg"
+    ]
+  },
+  {
+    "id": "p43",
+    "problem": "What is the average discount rate as a percentage (0-100 scale) for finance transactions that are posted, not reversed, and not cancelled?",
+    "sql": "SELECT ROUND(AVG(disc_rate_rt), 2) FROM finance_events WHERE post_flg = 1 AND rev_flg = 0 AND cncl_flg = 0 AND disc_rate_rt IS NOT NULL",
+    "answer": "43.9",
+    "answer_type": "close_number",
+    "tests": "Agent must use discount_rate_pct (0-100 percentage scale) not discount_rate_decimal (0-1 proportion scale). Both exist and represent the same metric. The question explicitly asks for percentage. Must apply standard posting lifecycle filters.",
+    "required_columns": [
+      "col-finance-events-disc-rate-rt",
+      "col-finance-events-post-flg",
+      "col-finance-events-rev-flg",
+      "col-finance-events-cncl-flg"
+    ],
+    "confusing_columns": [
+      "col-finance-events-disc-rate-decimal"
+    ]
+  },
+  {
+    "id": "p44",
+    "problem": "What is the average cost overrun (actual cost minus budgeted cost) for production-impacting emergency engineering events? Real events only.",
+    "sql": "SELECT ROUND(AVG(cst_actl - cst_bdgt), 2) FROM engineering_events WHERE prod_imp_flg = 1 AND emrg_flg = 1 AND del_flg = 0 AND test_flg = 0 AND cst_actl IS NOT NULL AND cst_bdgt IS NOT NULL",
+    "answer": "-1910.26",
+    "answer_type": "close_number",
+    "tests": "Agent must use actual_cost_usd (total incurred cost) and budget_cost_usd (planned allocation) and compute the difference. Must not use cost_variance_amount directly (which is a pre-computed column). Must combine is_production_impacting AND is_emergency correctly. Negative result means under-budget on average.",
+    "required_columns": [
+      "col-engineering-events-cst-actl",
+      "col-engineering-events-cst-bdgt",
+      "col-engineering-events-prod-imp-flg",
+      "col-engineering-events-emrg-flg",
+      "col-engineering-events-del-flg",
+      "col-engineering-events-test-flg"
+    ],
+    "confusing_columns": [
+      "col-engineering-events-cst-variance-amt",
+      "col-engineering-events-net-cst-amt",
+      "col-engineering-events-gross-cst-amt"
+    ]
+  },
+  {
+    "id": "p45",
+    "problem": "How many active, non-test products have a competitor price index above 1.0, meaning competitors charge more than we do for comparable products?",
+    "sql": "SELECT COUNT(*) FROM product_events WHERE competitor_prc_index > 1.0 AND active_flg = 1 AND test_rec_flg = 0 AND competitor_prc_index IS NOT NULL",
+    "answer": "145",
+    "answer_type": "exact_number",
+    "tests": "Agent must understand competitor_price_index correctly: ratio of our list_price to avg competitor price, where >1.0 means competitors are more expensive (we are cheaper). Must not invert the logic. Must filter active and non-test.",
+    "required_columns": [
+      "col-product-events-competitor-prc-index",
+      "col-product-events-active-flg",
+      "col-product-events-test-rec-flg"
+    ],
+    "confusing_columns": [
+      "col-product-events-prc-elasticity",
+      "col-product-events-substitutability-scr"
+    ]
+  },
+  {
+    "id": "p46",
+    "problem": "What is the total net support revenue from tickets that were proactively initiated by the company (not customer-initiated)? Exclude test and duplicate tickets.",
+    "sql": "SELECT ROUND(SUM(net_rev_amt), 2) FROM support_events WHERE proact_flg = 1 AND test_flg = 0 AND dup_flg = 0 AND net_rev_amt IS NOT NULL",
+    "answer": "3132700.84",
+    "answer_type": "close_number",
+    "tests": "Agent must use net_support_revenue (after credits/refunds/discounts) not gross_support_revenue or actual_support_fee. Must use is_proactive (company-initiated) not is_self_service_deflection (customer self-served). Must filter test and duplicate.",
+    "required_columns": [
+      "col-support-events-net-rev-amt",
+      "col-support-events-proact-flg",
+      "col-support-events-test-flg",
+      "col-support-events-dup-flg"
+    ],
+    "confusing_columns": [
+      "col-support-events-gross-supp-rev-amt",
+      "col-support-events-actl-supp-fee-amt",
+      "col-support-events-self-svc-defl-flg"
+    ]
+  },
+  {
+    "id": "p47",
+    "problem": "How many engineering severity levels have an average actual cost exceeding $50,000? Group by severity and count only those groups above the threshold. Exclude deleted and test events.",
+    "sql": "SELECT COUNT(*) FROM (SELECT sev FROM engineering_events WHERE del_flg = 0 AND test_flg = 0 AND cst_actl IS NOT NULL GROUP BY sev HAVING AVG(cst_actl) > 50000)",
+    "answer": "3",
+    "answer_type": "exact_number",
+    "tests": "Agent must use actual_cost_usd (what was spent) not budget_cost_usd (what was planned) or net_cost_usd (after chargebacks). Must group by severity (technical impact scale) not priority (business impact). Requires GROUP BY with HAVING clause.",
+    "required_columns": [
+      "col-engineering-events-cst-actl",
+      "col-engineering-events-sev",
+      "col-engineering-events-del-flg",
+      "col-engineering-events-test-flg"
+    ],
+    "confusing_columns": [
+      "col-engineering-events-cst-bdgt",
+      "col-engineering-events-net-cst-amt",
+      "col-engineering-events-pri"
+    ]
+  },
+  {
+    "id": "p48",
+    "problem": "How many marketing events show significant lead score drift -- where the current lead score differs from the lead score at the time of the event by more than 20 points? Exclude bot traffic and test events.",
+    "sql": "SELECT COUNT(*) FROM marketing_events WHERE ABS(lead_scr - lead_scr_at_event) > 20 AND test_event_flg = 0 AND bot_traffic_flg = 0 AND lead_scr IS NOT NULL AND lead_scr_at_event IS NOT NULL",
+    "answer": "137",
+    "answer_type": "exact_number",
+    "tests": "Agent must distinguish lead_score (current CRM score, updated over time) from lead_score_at_event (point-in-time snapshot preserved for history). The question asks for events where these two diverged significantly. Must not use lead_score alone or confuse with relevance_score or quality_score.",
+    "required_columns": [
+      "col-marketing-events-lead-scr",
+      "col-marketing-events-lead-scr-at-event",
+      "col-marketing-events-test-event-flg",
+      "col-marketing-events-bot-traffic-flg"
+    ],
+    "confusing_columns": [
+      "col-marketing-events-qlty-scr",
+      "col-marketing-events-relevance-scr"
+    ]
+  },
+  {
+    "id": "p49",
+    "problem": "What is the average employee engagement score for active employees who have been flagged as flight risks? I want the engagement survey score, not the eNPS.",
+    "sql": "SELECT ROUND(AVG(engmt_scr), 2) FROM hr_events WHERE flight_risk_flg = 1 AND actv_flg = 1 AND engmt_scr IS NOT NULL",
+    "answer": "2.62",
+    "answer_type": "close_number",
+    "tests": "Agent must use engagement_score (composite survey score) not eNPS (single-question Net Promoter). Must use is_flight_risk (human-assessed flag) not flight_risk_score (model probability) or attrition_risk_category (bucketed label). Must use is_active for employment status.",
+    "required_columns": [
+      "col-hr-events-engmt-scr",
+      "col-hr-events-flight-risk-flg",
+      "col-hr-events-actv-flg"
+    ],
+    "confusing_columns": [
+      "col-hr-events-eNPS",
+      "col-hr-events-flight-risk-scr",
+      "col-hr-events-actv-pyrl-flg"
+    ]
+  },
+  {
+    "id": "p50",
+    "problem": "What is the combined total of customer refunds paid by support and bad debt written off by finance? For support, sum the cash refund amounts from non-test, non-duplicate tickets. For finance, sum write-off amounts from posted transactions that were not reversed or cancelled, only where the write-off is positive.",
+    "sql": "SELECT ROUND((SELECT SUM(rfnd_amt) FROM support_events WHERE test_flg = 0 AND dup_flg = 0 AND rfnd_amt IS NOT NULL) + (SELECT SUM(write_off_amt) FROM finance_events WHERE post_flg = 1 AND rev_flg = 0 AND cncl_flg = 0 AND write_off_amt IS NOT NULL AND write_off_amt > 0), 2)",
+    "answer": "8896824.22",
+    "answer_type": "close_number",
+    "tests": "Cross-domain problem requiring support refund_amount (cash refunds) plus finance write_off_amount (uncollectible bad debt). Must not use credit_issued (account credits) from support or provision_amount (estimated losses) from finance. Must apply correct domain-specific filters to each table independently.",
+    "required_columns": [
+      "col-support-events-rfnd-amt",
+      "col-support-events-test-flg",
+      "col-support-events-dup-flg",
+      "col-finance-events-write-off-amt",
+      "col-finance-events-post-flg",
+      "col-finance-events-rev-flg",
+      "col-finance-events-cncl-flg"
+    ],
+    "confusing_columns": [
+      "col-support-events-cr-amt",
+      "col-support-events-adj-amt",
+      "col-finance-events-provision-amt"
+    ]
+  }
+]

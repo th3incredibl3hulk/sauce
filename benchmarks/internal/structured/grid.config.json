@@ -1,0 +1,10 @@
+{
+  "description": "Hyperparameter grid for context engine retrieval tuning",
+  "base_condition": "with_defs",
+  "parameters": {
+    "search_limit": [1, 2, 3, 5],
+    "search_mode": ["bm25", "hybrid"],
+    "enhance": [true]
+  },
+  "fast_problems": ["p1", "p5", "p9", "p13", "p17"]
+}

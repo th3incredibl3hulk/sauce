@@ -1,0 +1,4 @@
+---
+	tab-indented: oops
+---
+body

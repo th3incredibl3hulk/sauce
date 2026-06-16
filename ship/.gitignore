@@ -1,0 +1,3 @@
+# sauce-h6s.10 demo bootstrap outputs (contain plaintext OAuth secret + token)
+demo/.last-bootstrap.json
+demo/.claude_desktop_config.rendered.json

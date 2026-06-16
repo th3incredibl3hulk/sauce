@@ -1,0 +1,166 @@
+slices:
+  solar_panel_repair:
+    description: "Repair: 2 tasks that errored in run_37de0cc32156 due to sleep interruption"
+    task_count: 2
+    filter:
+      selected_database: solar_panel
+    ids:
+      - solar_panel_17
+      - solar_panel_M_8
+  solar_panel:
+    description: "Single-domain solar panel energy data"
+    task_count: 30
+    db_ids:
+      - solar_panel
+    filter:
+      selected_database: solar_panel
+  crypto_exchange:
+    description: "Single-domain cryptocurrency exchange data"
+    task_count: 30
+    db_ids:
+      - crypto_exchange
+    filter:
+      selected_database: crypto_exchange
+  archeology_scan:
+    description: "Single-domain archaeology scan data"
+    task_count: 30
+    db_ids:
+      - archeology_scan
+    filter:
+      selected_database: archeology_scan
+  cold_chain_pharma_compliance:
+    description: "Single-domain cold chain pharma compliance data"
+    task_count: 30
+    db_ids:
+      - cold_chain_pharma_compliance
+    filter:
+      selected_database: cold_chain_pharma_compliance
+  cross_border:
+    description: "Single-domain cross-border trade data"
+    task_count: 30
+    db_ids:
+      - cross_border
+    filter:
+      selected_database: cross_border
+  cybermarket_pattern:
+    description: "Single-domain cybermarket pattern data"
+    task_count: 30
+    db_ids:
+      - cybermarket_pattern
+    filter:
+      selected_database: cybermarket_pattern
+  disaster_relief:
+    description: "Single-domain disaster relief data"
+    task_count: 30
+    db_ids:
+      - disaster_relief
+    filter:
+      selected_database: disaster_relief
+  exchange_traded_funds:
+    description: "Single-domain exchange-traded funds data"
+    task_count: 30
+    db_ids:
+      - exchange_traded_funds
+    filter:
+      selected_database: exchange_traded_funds
+  fake_account:
+    description: "Single-domain fake account detection data"
+    task_count: 30
+    db_ids:
+      - fake_account
+    filter:
+      selected_database: fake_account
+  households:
+    description: "Single-domain households data"
+    task_count: 30
+    db_ids:
+      - households
+    filter:
+      selected_database: households
+  hulushows:
+    description: "Single-domain Hulu shows data"
+    task_count: 30
+    db_ids:
+      - hulushows
+    filter:
+      selected_database: hulushows
+  insider_trading:
+    description: "Single-domain insider trading data"
+    task_count: 30
+    db_ids:
+      - insider_trading
+    filter:
+      selected_database: insider_trading
+  labor_certification_applications:
+    description: "Single-domain labor certification applications data"
+    task_count: 30
+    db_ids:
+      - labor_certification_applications
+    filter:
+      selected_database: labor_certification_applications
+  mental_health:
+    description: "Single-domain mental health data"
+    task_count: 30
+    db_ids:
+      - mental_health
+    filter:
+      selected_database: mental_health
+  museum_artifact:
+    description: "Single-domain museum artifact data"
+    task_count: 30
+    db_ids:
+      - museum_artifact
+    filter:
+      selected_database: museum_artifact
+  organ_transplant:
+    description: "Single-domain organ transplant data"
+    task_count: 30
+    db_ids:
+      - organ_transplant
+    filter:
+      selected_database: organ_transplant
+  planets_data:
+    description: "Single-domain planets data"
+    task_count: 30
+    db_ids:
+      - planets_data
+    filter:
+      selected_database: planets_data
+  polar_equipment:
+    description: "Single-domain polar equipment data"
+    task_count: 30
+    db_ids:
+      - polar_equipment
+    filter:
+      selected_database: polar_equipment
+  reverse_logistics:
+    description: "Single-domain reverse logistics data"
+    task_count: 30
+    db_ids:
+      - reverse_logistics
+    filter:
+      selected_database: reverse_logistics
+  robot_fault_prediction:
+    description: "Single-domain robot fault prediction data"
+    task_count: 30
+    db_ids:
+      - robot_fault_prediction
+    filter:
+      selected_database: robot_fault_prediction
+  sports_events:
+    description: "Single-domain sports events data"
+    task_count: 30
+    db_ids:
+      - sports_events
+    filter:
+      selected_database: sports_events
+  virtual_idol:
+    description: "Single-domain virtual idol data"
+    task_count: 30
+    db_ids:
+      - virtual_idol
+    filter:
+      selected_database: virtual_idol
+  all:
+    description: "Full benchmark, all 22 domains (660 tasks)"
+    task_count: 660

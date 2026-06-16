@@ -1,0 +1,13 @@
+{
+  "name": "ontology-builder",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm -r --parallel run dev"
+  },
+  "pnpm": {
+    "overrides": {
+      "ip-address": ">=10.1.1",
+      "esbuild": ">=0.25.0"
+    }
+  }
+}

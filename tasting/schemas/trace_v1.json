@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "tasting:v1:trace",
+  "title": "TastingTrace",
+  "type": "object",
+  "required": ["schema_version", "task_id", "benchmark", "engine_declaration", "turns", "final_answer", "token_cost", "duration_ms"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "task_id": { "type": "string" },
+    "benchmark": {
+      "type": "string",
+      "description": "benchmark name@version, e.g. bird-interact@1.0.0"
+    },
+    "engine_declaration": {
+      "type": "object",
+      "description": "Full copy of tasting.engine.yaml at run time"
+    },
+    "turns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["turn_index", "role"],
+        "properties": {
+          "turn_index": { "type": "integer" },
+          "role": { "type": "string", "enum": ["harness", "engine"] },
+          "mcp_calls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["tool", "input", "output", "latency_ms"],
+              "properties": {
+                "tool": { "type": "string" },
+                "input": { "type": "object" },
+                "output": { "type": "object" },
+                "latency_ms": { "type": "integer" },
+                "timestamp_ms": { "type": "integer" },
+                "knowledge_ids_returned": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "description": "IDs extracted via engine_declaration.tools.retrieval.knowledge_id_field"
+                }
+              }
+            }
+          },
+          "agent_output": { "type": "string" }
+        }
+      }
+    },
+    "final_answer": { "type": "string" },
+    "token_cost": {
+      "type": "object",
+      "required": ["model_id"],
+      "properties": {
+        "model_id": { "type": "string", "description": "Anthropic model ID used for this task" },
+        "input_tokens": { "type": "integer" },
+        "output_tokens": { "type": "integer" },
+        "cost_usd": { "type": "number" },
+        "input_per_mtoken_usd": { "type": "number" },
+        "output_per_mtoken_usd": { "type": "number" }
+      }
+    },
+    "duration_ms": { "type": "integer" }
+  }
+}

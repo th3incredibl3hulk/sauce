@@ -1,0 +1,453 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# =============================================================================
+# bin/spec-quality — Canonical spec-quality gate for Bird (Rails control plane)
+#
+# MUTATION-TEST COMPENSATION NOTE
+# --------------------------------
+# This script is the agreed quality gate for spec changes. It is a stand-in
+# for mutation testing because no FOSS Ruby mutation tool is currently suitable:
+#   - Mutant has gone semi-commercial (requires a paid license for real projects).
+#   - Mutiny / other alternatives are unmaintained.
+#
+# The TDD-refactor agent (bird-tdd-refactor, Phase 3) compensates via an
+# LLM-driven "mutation-by-imagination" audit: it reviews specs, mentally applies
+# common mutations (return value swaps, boundary flips, removed guards), and
+# flags examples that would pass trivially under those mutations. This script
+# handles the mechanical part of quality assessment.
+#
+# CONTRACT FOR TDD AGENTS
+# -----------------------
+# This script is the stable interface that all Bird TDD agents call. Do NOT
+# change the JSON schema below without updating every agent that parses it.
+#
+# Default output (JSON):
+# {
+#   "specs":          { "passed": N, "failed": N, "pending": N },
+#   "rubocop_rspec":  { "offenses": N, "files": ["path", ...] },
+#   "rubocop_all":    { "offenses": N, "files": ["path", ...] },
+#   "coverage":       { "line_pct": N.NN, "covered_lines": N, "total_lines": N },
+#   "reek":           { "smells": N, "by_type": { "SmellType": N, ... } },
+#   "brakeman":       { "warnings": N, "by_severity": { "high": N, "medium": N, "low": N } },
+#   "rubycritic":     { "score": N.NN, "rating": "A|B|C|D|F", "files_analyzed": N },
+#   "verdict":        "pass" | "fail",
+#   "reasons":        ["human-readable failure reason", ...]
+# }
+#
+# Exit codes:
+#   0 — verdict is "pass"
+#   1 — verdict is "fail" (specs failed, rubocop violations, or coverage below floor)
+#
+# Usage:
+#   bin/spec-quality                 # JSON output
+#   bin/spec-quality --format=json   # explicit JSON output
+#   bin/spec-quality --format=text   # human-readable text output
+#
+# Environment overrides:
+#   SPEC_QUALITY_MIN_COVERAGE           # coverage floor (default: 0)
+#   SPEC_QUALITY_MAX_RUBOCOP_OFFENSES   # max total rubocop_all offenses (default: unset — no gate)
+#   SPEC_QUALITY_MAX_REEK_SMELLS       # max reek smells (default: unset — no gate)
+#   SPEC_QUALITY_MAX_BRAKEMAN_HIGH     # max brakeman high-severity warnings (default: 0)
+#   SPEC_QUALITY_MIN_RUBYCRITIC_SCORE  # min rubycritic score (default: unset — no gate)
+# =============================================================================
+
+require "json"
+require "open3"
+require "fileutils"
+
+BIRD_ROOT = File.expand_path("..", __dir__)
+
+# ---------------------------------------------------------------------------
+# CLI parsing
+# ---------------------------------------------------------------------------
+format_flag = ARGV.find { |a| a.start_with?("--format=") }
+output_format = format_flag ? format_flag.split("=", 2).last : "json"
+unless %w[json text].include?(output_format)
+  warn "Unknown format '#{output_format}'. Use --format=json or --format=text."
+  exit 1
+end
+
+min_coverage            = (ENV["SPEC_QUALITY_MIN_COVERAGE"] || "0").to_f
+max_rubocop_offenses    = ENV["SPEC_QUALITY_MAX_RUBOCOP_OFFENSES"]&.to_i
+max_reek_smells         = ENV["SPEC_QUALITY_MAX_REEK_SMELLS"]&.to_i
+max_brakeman_high       = (ENV["SPEC_QUALITY_MAX_BRAKEMAN_HIGH"] || "0").to_i
+min_rubycritic_score    = ENV["SPEC_QUALITY_MIN_RUBYCRITIC_SCORE"]&.to_f
+
+# ---------------------------------------------------------------------------
+# 1. Run RSpec — serial or parallel depending on PARALLEL_TESTS env var
+# ---------------------------------------------------------------------------
+rspec_failure_details = []
+
+# Zero-init hoisted — applies to both branches
+specs_passed  = 0
+specs_failed  = 0
+specs_pending = 0
+
+if ENV["PARALLEL_TESTS"] == "1"
+  rspec_cmd = [
+    "bundle", "exec", "parallel_rspec",
+    "--serialize-stdout",
+    "--runtime-log", File.join(BIRD_ROOT, "tmp", "parallel_runtime.log"),
+    "spec/"
+  ]
+
+  rspec_stdout, rspec_stderr, rspec_status = Open3.capture3(*rspec_cmd, chdir: BIRD_ROOT)
+
+  # parallel_rspec emits per-worker summary lines before the combined summary.
+  # Use scan().last to capture only the final combined line, e.g.:
+  #   "1656 examples, 0 failures, 2 pendings"
+  matches = rspec_stdout.scan(/(\d+) examples?,\s*(\d+) failures?(?:,\s*(\d+) pendings?)?/i)
+  if (m = matches.last)
+    total         = m[0].to_i
+    specs_failed  = m[1].to_i
+    specs_pending = m[2].to_i
+    specs_passed  = total - specs_failed - specs_pending
+  else
+    # parallel_rspec crashed or produced no parsable summary — use sentinel
+    specs_failed = -1
+    $stderr.puts "parallel_rspec produced no parsable summary (exit #{rspec_status.exitstatus}); check stderr"
+    $stderr.puts "--- last 20 lines of rspec_stderr ---"
+    rspec_stderr.lines.last(20).each { |l| $stderr.print l }
+    $stderr.puts "-------------------------------------"
+  end
+else
+  rspec_json_path = File.join(BIRD_ROOT, "tmp", "rspec_results.json")
+  FileUtils.mkdir_p(File.dirname(rspec_json_path))
+
+  rspec_cmd = [ "bundle", "exec", "rspec", "--format", "json", "--out", rspec_json_path, "--format", "progress" ]
+
+  rspec_stdout, rspec_stderr, rspec_status = Open3.capture3(*rspec_cmd, chdir: BIRD_ROOT)
+
+  if File.exist?(rspec_json_path)
+    begin
+      rspec_data    = JSON.parse(File.read(rspec_json_path))
+      summary       = rspec_data.dig("summary") || {}
+      specs_passed  = summary["example_count"].to_i - summary["failure_count"].to_i - summary["pending_count"].to_i
+      specs_failed  = summary["failure_count"].to_i
+      specs_pending = summary["pending_count"].to_i
+      rspec_failure_details = (rspec_data["examples"] || [])
+        .select { |ex| ex["status"] == "failed" }
+        .map { |ex| { id: ex["id"], full_description: ex["full_description"], message: ex.dig("exception", "message") } }
+    rescue JSON::ParserError
+      # rspec_status will already be non-zero if RSpec itself failed badly
+    end
+  end
+end
+
+if specs_failed.positive?
+  warn "=" * 72
+  warn "RSpec failures (#{specs_failed}):"
+  if rspec_failure_details.any?
+    rspec_failure_details.each do |f|
+      warn "  - #{f[:id]} :: #{f[:full_description]}"
+      warn "      #{(f[:message] || "").lines.first&.strip}"
+    end
+  else
+    # Parallel mode: --serialize-stdout concatenates each worker's full output.
+    # The last 40 lines often belong to the *passing* worker — failure details
+    # are buried in the middle. Extract every "Failures:" block instead.
+    failure_blocks = rspec_stdout.scan(
+      /Failures:\n.*?(?=\n\nFinished in|\z)/m
+    )
+    failed_example_lines = rspec_stdout.scan(/^\s*rspec [^\n]+# [^\n]+$/).uniq
+
+    if failure_blocks.any? || failed_example_lines.any?
+      failure_blocks.each { |block| warn block }
+      unless failed_example_lines.empty?
+        warn ""
+        warn "Failed examples:"
+        failed_example_lines.each { |l| warn l }
+      end
+    else
+      warn "(parallel mode — could not extract failure blocks; showing last 60 lines)"
+      warn ""
+      rspec_stdout.lines.last(60).each { |l| warn l.chomp }
+    end
+  end
+  warn "=" * 72
+end
+
+# ---------------------------------------------------------------------------
+# 2. Run RuboCop --only RSpec (spec-specific subset — existing contract key)
+# ---------------------------------------------------------------------------
+rubocop_json_path = File.join(BIRD_ROOT, "tmp", "rubocop_rspec.json")
+rubocop_cmd = [ "bundle", "exec", "rubocop", "--only", "RSpec",
+               "--format", "json", "--out", rubocop_json_path,
+               "--format", "progress",
+               "spec/" ]
+
+rubocop_stdout, rubocop_stderr, rubocop_status = Open3.capture3(*rubocop_cmd, chdir: BIRD_ROOT)
+
+rubocop_offenses       = 0
+rubocop_offense_files  = []
+
+if File.exist?(rubocop_json_path)
+  begin
+    rubocop_data = JSON.parse(File.read(rubocop_json_path))
+    rubocop_offenses = rubocop_data.dig("summary", "offense_count").to_i
+    rubocop_offense_files = (rubocop_data["files"] || [])
+      .select { |f| (f["offenses"] || []).any? }
+      .map { |f| f["path"] }
+      .sort
+  rescue JSON::ParserError
+    rubocop_offenses = -1 # signal parse failure
+  end
+end
+
+# ---------------------------------------------------------------------------
+# 3. Run RuboCop (full — all cops, all files)
+# ---------------------------------------------------------------------------
+rubocop_all_json_path = File.join(BIRD_ROOT, "tmp", "rubocop_all.json")
+rubocop_all_cmd = [ "bundle", "exec", "rubocop",
+                   "--format", "json", "--out", rubocop_all_json_path,
+                   "--format", "progress" ]
+
+rubocop_all_stdout, rubocop_all_stderr, rubocop_all_status = Open3.capture3(*rubocop_all_cmd, chdir: BIRD_ROOT)
+
+rubocop_all_offenses      = 0
+rubocop_all_offense_files = []
+
+if File.exist?(rubocop_all_json_path)
+  begin
+    rubocop_all_data = JSON.parse(File.read(rubocop_all_json_path))
+    rubocop_all_offenses = rubocop_all_data.dig("summary", "offense_count").to_i
+    all_files_with_offenses = (rubocop_all_data["files"] || [])
+      .select { |f| (f["offenses"] || []).any? }
+      .sort_by { |f| -(f["offenses"] || []).size }
+    rubocop_all_offense_files = all_files_with_offenses
+      .first(10)
+      .map { |f| f["path"] }
+  rescue JSON::ParserError
+    rubocop_all_offenses = -1
+  end
+end
+
+# ---------------------------------------------------------------------------
+# 4. Read coverage from coverage/coverage.json (written by SimpleCov JSON formatter)
+# ---------------------------------------------------------------------------
+coverage_json_path = File.join(BIRD_ROOT, "coverage", "coverage.json")
+last_run_path      = File.join(BIRD_ROOT, "coverage", ".last_run.json")
+
+covered_lines = 0
+total_lines   = 0
+line_pct      = 0.0
+
+if File.exist?(coverage_json_path)
+  begin
+    cov_data = JSON.parse(File.read(coverage_json_path))
+    (cov_data["coverage"] || {}).each_value do |file_data|
+      lines = file_data["lines"] || []
+      relevant = lines.reject(&:nil?)
+      total_lines   += relevant.size
+      covered_lines += relevant.count { |n| n.to_i > 0 }
+    end
+    line_pct = total_lines > 0 ? (covered_lines.to_f / total_lines * 100).round(2) : 0.0
+  rescue JSON::ParserError
+    # fall back to .last_run.json percentage only
+  end
+elsif File.exist?(last_run_path)
+  begin
+    last_run = JSON.parse(File.read(last_run_path))
+    line_pct = last_run.dig("result", "line").to_f
+  rescue JSON::ParserError
+    line_pct = 0.0
+  end
+end
+
+# ---------------------------------------------------------------------------
+# 5. Run reek — semantic smell detection
+# ---------------------------------------------------------------------------
+reek_cmd = [ "bundle", "exec", "reek", "--config", ".reek.yml", "--format", "json", "app", "lib" ]
+
+reek_stdout, reek_stderr, reek_status = Open3.capture3(*reek_cmd, chdir: BIRD_ROOT)
+
+reek_smells  = 0
+reek_by_type = {}
+
+begin
+  reek_data = JSON.parse(reek_stdout)
+  reek_smells = reek_data.size
+  reek_data.each do |smell|
+    type = smell["smell_type"] || "Unknown"
+    reek_by_type[type] = (reek_by_type[type] || 0) + 1
+  end
+rescue JSON::ParserError
+  reek_smells = -1
+end
+
+# ---------------------------------------------------------------------------
+# 6. Run brakeman — static security analysis
+# ---------------------------------------------------------------------------
+brakeman_cmd = [ "bundle", "exec", "brakeman", "--format", "json", "--quiet" ]
+
+brakeman_stdout, brakeman_stderr, brakeman_status = Open3.capture3(*brakeman_cmd, chdir: BIRD_ROOT)
+
+brakeman_warnings     = 0
+brakeman_by_severity  = { "high" => 0, "medium" => 0, "low" => 0 }
+
+begin
+  brakeman_data = JSON.parse(brakeman_stdout)
+  warnings_list = brakeman_data["warnings"] || []
+  brakeman_warnings = warnings_list.size
+  warnings_list.each do |w|
+    confidence = (w["confidence"] || "").downcase
+    severity_key = case confidence
+    when "high"   then "high"
+    when "medium" then "medium"
+    else               "low"   # "weak" or unknown → low
+    end
+    brakeman_by_severity[severity_key] += 1
+  end
+rescue JSON::ParserError
+  brakeman_warnings = -1
+end
+
+# ---------------------------------------------------------------------------
+# 7. Run rubycritic — composite quality score
+# ---------------------------------------------------------------------------
+rubycritic_path = File.join(BIRD_ROOT, "tmp", "rubycritic")
+FileUtils.mkdir_p(rubycritic_path)
+
+rubycritic_cmd = [ "bundle", "exec", "rubycritic",
+                  "--no-browser",
+                  "--format", "json",
+                  "--path", rubycritic_path,
+                  "app", "lib" ]
+
+rubycritic_stdout, rubycritic_stderr, rubycritic_status = Open3.capture3(*rubycritic_cmd, chdir: BIRD_ROOT)
+
+rubycritic_score         = 0.0
+rubycritic_rating        = "F"
+rubycritic_files_analyzed = 0
+
+rubycritic_json_file = File.join(rubycritic_path, "report.json")
+if File.exist?(rubycritic_json_file)
+  begin
+    rc_data = JSON.parse(File.read(rubycritic_json_file))
+    rubycritic_score = rc_data["score"].to_f
+    rubycritic_files_analyzed = (rc_data["analysed_modules"] || []).size
+    rubycritic_rating = case rubycritic_score
+    when 90..Float::INFINITY then "A"
+    when 80...90             then "B"
+    when 60...80             then "C"
+    when 40...60             then "D"
+    else                          "F"
+    end
+  rescue JSON::ParserError
+    rubycritic_score = -1.0
+  end
+end
+
+# ---------------------------------------------------------------------------
+# 8. Determine verdict
+# ---------------------------------------------------------------------------
+reasons = []
+
+reasons << "RSpec suite failed (#{specs_failed} failure(s))" if rspec_status.exitstatus != 0
+# Guard independently: parallel_rspec may exit 0 with --serialize-stdout even when workers failed.
+reasons << "RSpec suite had #{specs_failed} failure(s)" if specs_failed.positive? && rspec_status.exitstatus == 0
+reasons << "parallel_rspec produced no parsable summary" if specs_failed == -1
+reasons << "RuboCop RSpec violations found (#{rubocop_offenses} offense(s))" if rubocop_offenses > 0
+reasons << "RuboCop RSpec parse error" if rubocop_offenses == -1
+if line_pct < min_coverage
+  reasons << "Line coverage #{line_pct}% is below floor #{min_coverage}%"
+end
+if max_rubocop_offenses && rubocop_all_offenses > max_rubocop_offenses
+  reasons << "RuboCop (all) offenses #{rubocop_all_offenses} exceeds limit #{max_rubocop_offenses}"
+end
+if max_reek_smells && reek_smells > max_reek_smells
+  reasons << "Reek smells #{reek_smells} exceeds limit #{max_reek_smells}"
+end
+if brakeman_warnings >= 0 && brakeman_by_severity["high"] > max_brakeman_high
+  reasons << "Brakeman high-severity warnings #{brakeman_by_severity["high"]} exceeds limit #{max_brakeman_high}"
+end
+if min_rubycritic_score && rubycritic_score >= 0 && rubycritic_score < min_rubycritic_score
+  reasons << "RubyCritic score #{rubycritic_score} is below minimum #{min_rubycritic_score}"
+end
+
+verdict = reasons.empty? ? "pass" : "fail"
+
+# ---------------------------------------------------------------------------
+# 9. Assemble result
+# ---------------------------------------------------------------------------
+result = {
+  "specs" => {
+    "passed"  => specs_passed,
+    "failed"  => [ specs_failed, 0 ].max,
+    "pending" => specs_pending
+  },
+  "rubocop_rspec" => {
+    "offenses" => [ rubocop_offenses, 0 ].max,
+    "files"    => rubocop_offense_files
+  },
+  "rubocop_all" => {
+    "offenses" => [ rubocop_all_offenses, 0 ].max,
+    "files"    => rubocop_all_offense_files
+  },
+  "coverage" => {
+    "line_pct"      => line_pct,
+    "covered_lines" => covered_lines,
+    "total_lines"   => total_lines
+  },
+  "reek" => {
+    "smells"  => [ reek_smells, 0 ].max,
+    "by_type" => reek_by_type
+  },
+  "brakeman" => {
+    "warnings"    => [ brakeman_warnings, 0 ].max,
+    "by_severity" => brakeman_by_severity
+  },
+  "rubycritic" => {
+    "score"          => rubycritic_score < 0 ? 0.0 : rubycritic_score,
+    "rating"         => rubycritic_rating,
+    "files_analyzed" => rubycritic_files_analyzed
+  },
+  "verdict" => verdict,
+  "reasons" => reasons
+}
+
+# ---------------------------------------------------------------------------
+# 10. Output
+# ---------------------------------------------------------------------------
+if output_format == "json"
+  puts JSON.pretty_generate(result)
+else
+  # Human-readable text
+  puts ""
+  puts "=== Bird Spec Quality Report ==="
+  puts ""
+  puts "Specs:       #{result.dig("specs", "passed")} passed, " \
+       "#{result.dig("specs", "failed")} failed, " \
+       "#{result.dig("specs", "pending")} pending"
+  puts "RuboCop:     #{result.dig("rubocop_rspec", "offenses")} RSpec offense(s)"
+  unless result.dig("rubocop_rspec", "files").empty?
+    result.dig("rubocop_rspec", "files").each { |f| puts "              - #{f}" }
+  end
+  puts "RuboCop All: #{result.dig("rubocop_all", "offenses")} total offense(s)"
+  unless result.dig("rubocop_all", "files").empty?
+    result.dig("rubocop_all", "files").each { |f| puts "              - #{f}" }
+  end
+  puts "Coverage:    #{result.dig("coverage", "line_pct")}% " \
+       "(#{result.dig("coverage", "covered_lines")}/#{result.dig("coverage", "total_lines")} lines)"
+  puts "Floor:       #{min_coverage}%"
+  puts "Reek:        #{result.dig("reek", "smells")} smell(s)"
+  unless result.dig("reek", "by_type").empty?
+    result.dig("reek", "by_type").each { |type, count| puts "              - #{type}: #{count}" }
+  end
+  puts "Brakeman:    #{result.dig("brakeman", "warnings")} warning(s)"
+  sev = result.dig("brakeman", "by_severity")
+  puts "              high=#{sev["high"]} medium=#{sev["medium"]} low=#{sev["low"]}"
+  rc = result["rubycritic"]
+  puts "RubyCritic:  score=#{rc["score"]} rating=#{rc["rating"]} files=#{rc["files_analyzed"]}"
+  puts ""
+  if verdict == "pass"
+    puts "Verdict:     PASS"
+  else
+    puts "Verdict:     FAIL"
+    result["reasons"].each { |r| puts "  - #{r}" }
+  end
+  puts ""
+end
+
+exit(verdict == "pass" ? 0 : 1)

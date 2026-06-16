@@ -1,0 +1,201 @@
+@import "tailwindcss";
+
+@source "../../views";
+@source "../../components";
+@source "../../helpers";
+@source "../../javascript";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui;
+  --font-mono: "IBM Plex Mono", ui-monospace;
+  --color-background: oklch(0.98 0.005 80);
+  --color-foreground: oklch(0.18 0 0);
+  --color-accent: rgb(183, 80, 12);
+  --color-muted: oklch(0.62 0 0);
+  --radius: 4px;
+}
+
+/* Thin, muted scrollbars. scrollbar-width/color is the modern standard
+   (Chrome 121+, Firefox 64+, Safari 16.4+). Using rgba() directly avoids
+   color-mix() browser compat issues. foreground ≈ oklch(0.18 0 0) ≈ #121212. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(18, 18, 18, 0.2) transparent;
+}
+
+/* Tailwind utilities don't reach ::backdrop reliably — declare it once here. */
+dialog::backdrop {
+  background: oklch(0.18 0 0 / 0.5);
+}
+
+/* Native dialogs default to display:block when open — center modally. */
+dialog[open] {
+  margin: auto;
+}
+
+/* Rendered markdown body: Tailwind preflight strips heading/list styling, so
+   restore reasonable defaults under a single scoped class. Used by
+   Notes::NotePaneComponent's preview pane.
+
+   Aesthetic contract: the rest of the app uses tight tracking on large
+   headings (see SharedClasses::HEADING) and generous line-height on body
+   copy. We match that here — h1 tight and bold, body at leading-7 (28px),
+   code blocks with enough bg contrast to feel like code, not comments. */
+@layer components {
+  /* h1 matches the project-page H1 scale: large, tight tracking, heavy weight */
+  .markdown-preview h1 { @apply text-4xl font-bold tracking-tight mt-0 mb-4 leading-none; }
+  .markdown-preview h2 { @apply text-xl font-semibold tracking-tight mt-8 mb-3; }
+  .markdown-preview h3 { @apply text-base font-semibold uppercase tracking-[0.08em] mt-6 mb-2 text-foreground/80; }
+  .markdown-preview h4 { @apply text-sm font-semibold uppercase tracking-[0.1em] mt-4 mb-2 text-foreground/70; }
+  .markdown-preview h5 { @apply text-xs font-semibold uppercase tracking-[0.12em] mt-3 mb-1 text-foreground/60; }
+  .markdown-preview h6 { @apply text-xs font-medium uppercase tracking-[0.14em] mt-3 mb-1 text-foreground/50; }
+  /* Body: generous leading so longer notes are comfortable to scan */
+  .markdown-preview p { @apply my-3 leading-7 text-[0.9375rem]; }
+  .markdown-preview ul { @apply list-disc ml-5 my-3 space-y-1.5; }
+  .markdown-preview ol { @apply list-decimal ml-5 my-3 space-y-1.5; }
+  .markdown-preview li { @apply leading-7 text-[0.9375rem]; }
+  .markdown-preview li > p { @apply my-0; }
+  /* Blockquote: accent-left-border echoes the flash alert pattern */
+  .markdown-preview blockquote { @apply border-l-2 border-foreground/25 pl-4 my-4 text-foreground/70 not-italic; }
+  /* Code: enough background to distinguish from prose; foreground kept dark */
+  .markdown-preview code { @apply font-mono text-[0.8125em] bg-foreground/8 text-foreground px-1.5 py-0.5 rounded-sm; }
+  /* Pre blocks: dark background for contrast against the warm off-white page */
+  .markdown-preview pre { @apply font-mono text-[0.8125rem] bg-foreground/90 text-background p-4 rounded-sm my-4 overflow-x-auto leading-relaxed; }
+  .markdown-preview pre code { @apply bg-transparent p-0 text-background text-[0.8125rem]; }
+  .markdown-preview a { @apply text-accent underline underline-offset-2 hover:no-underline; }
+  .markdown-preview hr { @apply my-6 border-t border-foreground/10; }
+  /* Tables: full width, clean lines, alternating row tint on td hover */
+  .markdown-preview table { @apply my-4 border-collapse w-full text-sm; }
+  .markdown-preview thead { @apply border-b-2 border-foreground/15; }
+  .markdown-preview th { @apply text-left text-xs uppercase tracking-[0.1em] font-semibold text-foreground/60 px-3 py-2; }
+  .markdown-preview td { @apply border-b border-foreground/8 px-3 py-2 leading-snug; }
+  .markdown-preview strong { @apply font-semibold; }
+  .markdown-preview em { @apply italic; }
+  .markdown-preview del { @apply line-through text-foreground/50; }
+  .markdown-preview input[type="checkbox"] { @apply mr-2 align-middle accent-foreground; }
+  .concept-highlight {
+    @apply text-foreground rounded-sm px-0.5 -mx-0.5;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    text-decoration-thickness: 2px;
+    cursor: help;
+  }
+  .concept-highlight:hover {
+    filter: brightness(0.92);
+  }
+  .concept-legend-chip {
+    @apply inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-foreground/60;
+  }
+  .concept-legend-dot {
+    @apply inline-block w-2.5 h-2.5 rounded-full;
+  }
+  /* Active state for clicked concept highlight */
+  .concept-highlight--active {
+    outline: 2px solid oklch(0.55 0.12 230);
+    outline-offset: 1px;
+    border-radius: 2px;
+  }
+  /* Right-side flyout detail panel */
+  .concept-detail {
+    @apply fixed w-[22rem] max-h-[24rem] overflow-y-auto rounded-lg border border-foreground/12 bg-background shadow-lg z-40;
+  }
+  .concept-detail-header {
+    @apply flex items-start justify-between gap-3 px-5 pt-4 pb-2;
+  }
+  .concept-detail-title-row {
+    @apply flex items-center gap-2 flex-wrap;
+  }
+  .concept-detail-title {
+    @apply text-base font-semibold text-foreground tracking-tight;
+  }
+  .concept-detail-entity-type {
+    @apply text-[10px] uppercase tracking-[0.1em] text-foreground/60 bg-foreground/[0.08] px-2 py-0.5 rounded font-medium;
+  }
+  .concept-detail-domain {
+    @apply text-[10px] uppercase tracking-[0.1em] text-foreground/50 bg-foreground/5 border border-foreground/8 px-2 py-0.5 rounded-sm;
+  }
+  .concept-detail-close {
+    @apply text-foreground/30 hover:text-foreground/60 text-xl leading-none px-1 transition-colors;
+  }
+  .concept-detail-body {
+    @apply px-5 pb-4 text-sm leading-relaxed text-foreground/70;
+  }
+  .concept-detail-section {
+    @apply border-t border-foreground/8 px-5 py-3;
+  }
+  .concept-detail-section-label {
+    @apply block text-[10px] uppercase tracking-[0.12em] text-foreground/40 mb-2;
+  }
+  .concept-detail-links {
+    @apply flex flex-col gap-1;
+  }
+  .concept-detail-link {
+    @apply flex items-center gap-2 px-3 py-2 rounded-sm text-sm text-foreground hover:bg-foreground/[0.04] transition-colors no-underline;
+  }
+  .concept-detail-link-type {
+    @apply text-[9px] uppercase tracking-[0.08em] text-foreground/35 bg-foreground/5 px-1.5 py-0.5 rounded-sm shrink-0;
+  }
+  .concept-detail-link-name {
+    @apply flex-1 text-foreground/80;
+  }
+  .concept-detail-arrow {
+    @apply text-foreground/25 text-xs;
+  }
+  .concept-detail-nbr-grid {
+    @apply flex flex-wrap gap-1.5;
+  }
+  .concept-detail-nbr {
+    @apply inline-flex items-center gap-1.5 text-xs text-foreground/60 bg-foreground/[0.04] border border-foreground/8 rounded-sm px-2.5 py-1 no-underline hover:bg-foreground/[0.07] hover:text-foreground/80 transition-colors;
+  }
+  .concept-detail-nbr-type {
+    @apply text-[9px] uppercase tracking-[0.06em] text-foreground/35;
+  }
+  .concept-detail-view-link {
+    @apply inline-flex items-center text-xs text-foreground/50 hover:text-foreground/80 no-underline transition-colors;
+  }
+}
+
+/* Upload loader — shown inside the dialog while files are being uploaded. */
+.upload-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4rem 2.5rem;
+  gap: 1.5rem;
+}
+.upload-spinner {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid rgba(0, 0, 0, 0.1);
+  border-top-color: rgba(0, 0, 0, 0.5);
+  border-radius: 50%;
+  animation: upload-spin 0.7s linear infinite;
+}
+.upload-loader-text {
+  font-size: 0.875rem;
+  color: rgba(0, 0, 0, 0.45);
+}
+@keyframes upload-spin {
+  to { transform: rotate(360deg); }
+}
+.upload-progress-track {
+  width: 100%;
+  max-width: 18rem;
+  height: 6px;
+  background: rgba(0, 0, 0, 0.08);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.upload-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 3px;
+  transition: width 0.15s ease;
+}
+.upload-progress-pct {
+  font-size: 0.75rem;
+  color: rgba(0, 0, 0, 0.35);
+  margin: 0;
+}

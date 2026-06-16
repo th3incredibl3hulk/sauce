@@ -1,0 +1,79 @@
+# docker-compose.finch.yaml — appliance/demo/CI shape for Finch.
+#
+# This is the SECOND of two local-dev paths:
+#   - `make dev`        → overmind on host, Postgres in Docker (inner-loop)
+#   - `make finch-up`   → fully containerized, single combined Brain+Bird image
+#
+# Use this path when you need parity with the appliance shape: integration
+# tests, demo runs, "does the whole thing actually start clean" checks.
+# See ship/README.md "Two paths for local dev" for the rationale.
+
+services:
+  postgres:
+    # Pinned by digest for reproducibility — refresh with:
+    #   docker pull pgvector/pgvector:pg18 && docker inspect pgvector/pgvector:pg18 --format '{{index .RepoDigests 0}}'
+    image: pgvector/pgvector:pg18@sha256:b48c110f4911eb3d73ba7b6bd8964a5f26be740c2d580158530471c3c0f66487
+    environment:
+      POSTGRES_USER: finch
+      POSTGRES_PASSWORD: finch
+      POSTGRES_DB: postgres
+      # pg18 changed the default data layout to /var/lib/postgresql/<major>/docker.
+      # Pin PGDATA explicitly so the named volume layout stays stable across
+      # image bumps and matches the dev compose file's mount path.
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - finch_pg_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finch -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  finch:
+    build:
+      context: .
+      dockerfile: Dockerfile.finch
+    image: finch:dev
+    # No `init: true` — s6-overlay's /init is PID 1 inside the container.
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Brain
+      FINCH_BRAIN_ADDR: "127.0.0.1:8080"
+      BRAIN_DATABASE_URL: "postgres://finch:finch@postgres:5432/brain?sslmode=disable"
+      # Bird
+      BIRD_DB_HOST: "postgres"
+      BIRD_DB_PORT: "5432"
+      BIRD_DB_USER: "finch"
+      BIRD_DB_PASSWORD: "finch"
+      RAILS_ENV: "production"
+      # Stream Bird logs to stdout so docker/compose logs surfaces request
+      # lines (Rails defaults to log/<env>.log).
+      RAILS_LOG_TO_STDOUT: "1"
+      # Shared
+      BIRD_BRAIN_SHARED_SECRET: "${BIRD_BRAIN_SHARED_SECRET:?BIRD_BRAIN_SHARED_SECRET is required — set it in ship/.envrc or your shell}"
+      BIRD_PUBLIC_URL: "${BIRD_PUBLIC_URL:?BIRD_PUBLIC_URL is required (scheme + host, e.g. https://finch.example.com)}"
+      # MCP gateway auth — required in non-dev/test environments. Set to true
+      # to enforce Bearer token auth on /mcp; false is only acceptable in dev/test.
+      BIRD_MCP_AUTH_REQUIRED: "true"
+      # SECRET_KEY_BASE is generated on container boot by finch-init.sh —
+      # see ship/finch-runtime/s6/scripts/finch-init.sh. Bird's encrypted
+      # credentials are not used in this appliance image, so RAILS_MASTER_KEY
+      # is intentionally NOT plumbed through.
+    ports:
+      # Bird is the sole external surface. Brain stays on loopback inside
+      # the container — there is intentionally no port mapping for :8080.
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/up && curl -fsS \"http://$${FINCH_BRAIN_ADDR}/healthz\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      # Cold boot does: postgres-wait + brain migrate + rails db:prepare +
+      # bootsnap warmup + Puma boot. 60s gives slow CI runners headroom.
+      start_period: 60s
+
+volumes:
+  finch_pg_data:

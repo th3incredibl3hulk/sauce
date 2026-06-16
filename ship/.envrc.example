@@ -1,0 +1,65 @@
+# Finch dev environment — copy to .envrc, then run `direnv allow`.
+# `make install` will do this automatically on first run.
+
+# ── Secrets (required) ────────────────────────────────────────────────────────
+export BIRD_BRAIN_SHARED_SECRET=""   # 32-byte hex — generate with `openssl rand -hex 32`
+
+# ── LLM (required for per-doc note extraction) ────────────────────────────────
+export ANTHROPIC_API_KEY=""          # Anthropic API key — https://console.anthropic.com
+
+# ── Brain (Go engine) ─────────────────────────────────────────────────────────
+export FINCH_BRAIN_ADDR="127.0.0.1:8080"
+export BRAIN_DATABASE_URL="postgres://finch:finch@localhost:5432/brain?sslmode=disable"
+export BRAIN_DB_MAX_CONNS="25"           # pgxpool max open connections; positive integer; 25 fits below Postgres max_connections=100 with headroom for replicas
+export BRAIN_DB_MAX_CONN_LIFETIME="1h"   # pgxpool max total connection age; Go duration string (e.g. 1h); prevents stale connections across k8s pod cycles / PgBouncer rotations
+export BRAIN_DB_MAX_CONN_IDLE_TIME="30m" # pgxpool max connection idle time; Go duration string (e.g. 30m); frees server-side state without thrashing
+export BRAIN_EMBED_URL="http://127.0.0.1:8081"  # Embedding sidecar URL (sentence-transformers); empty to disable
+
+# ── Bird (Rails control plane) ────────────────────────────────────────────────
+# Bird's database name is per-Rails-env (bird_development / bird_test). These
+# vars cover the connection bits; the database name is hardcoded in
+# ship/bird/config/database.yml.
+export BIRD_DB_HOST="localhost"
+export BIRD_DB_PORT="5432"
+# Runtime user — NOBYPASSRLS so RLS policies are enforced.
+export BIRD_DB_USER="bird_app"
+export BIRD_DB_PASSWORD="bird_app"
+# Migration / DDL user — used by db:migrate, db:prepare, db:schema:load, db:grant_app_role.
+# Must be the Postgres superuser (finch) to run CREATE EXTENSION and enable RLS.
+export BIRD_DB_ADMIN_USER="finch"
+export BIRD_DB_ADMIN_PASSWORD="finch"
+# Public origin Bird uses to render absolute URLs (invite accept links, etc.).
+# Required in production — Bird fails at boot if unset. Set scheme + host
+# (and port if non-default) only — path components are rejected.
+# In dev, default_url_options uses ENV["PORT"] (default 3000) so absolute
+# URL helpers (invite accept, mailers) follow Bird's actual bind port.
+# In test, host is fixed to example.com with no port.
+# export BIRD_PUBLIC_URL="https://finch.example.com"
+
+# ── macOS dev fork-safety (no-op on Linux) ────────────────────────────────────
+# Solid Queue forks worker processes; on macOS arm64, two crashes surface that
+# don't exist in the Linux appliance container. Both env vars are scoped
+# darwin-only so Linux containers are unaffected.
+#   - libpq GSSAPI segfault on connect_start in the forked worker
+#   - Objective-C runtime crash on +[NSCharacterSet initialize]
+# Procfile sets these for overmind-managed bird; here for direct
+# `bundle exec` invocations (rspec, rails console, etc.).
+if [ "$(uname -s)" = "Darwin" ]; then
+  export PGGSSENCMODE="disable"
+  export OBJC_DISABLE_INITIALIZE_FORK_SAFETY="YES"
+fi
+
+# ── Rack::Attack throttle smoke testing ───────────────────────────────────────
+# Default "1" safelists 127.0.0.1 / ::1 so loopback health checks and request
+# specs are never throttled. Set to "0" ONLY when running
+# ship/scripts/throttle-smoke.sh — the harness needs to spoof X-Forwarded-For
+# from loopback and observe throttle rules fire end-to-end. Any value other
+# than the literal "1" (after strip) disables the safelist — fail-closed for
+# typos. Leave this commented out for normal dev; the harness sets it inline.
+# export BIRD_LOOPBACK_SAFELIST="1"
+
+# ── tasting eval harness ──────────────────────────────────────────────────────
+# If you run the Tasting benchmark harness against this ship, see
+# tasting/.env.example for the full list of TASTING_ENGINE_BRAIN_* vars.
+# Brain MCP base URL when running `make dev` here: http://127.0.0.1:8080
+# Quick-seed: cd <repo-root> && tasting setup bird-interact --engine brain

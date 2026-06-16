@@ -1,0 +1,2 @@
+This is a fake PNG fixture for testing. Extension is not in the allowlist.
+No binary content here - all ASCII so extension check fires first.

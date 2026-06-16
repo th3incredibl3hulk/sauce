@@ -1,0 +1,31 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": false,
+    "filesystem": {
+      "allowRead": [],
+      "denyRead": [
+        "/Users",
+        "/home",
+        "~/.ssh",
+        "~/.aws",
+        "~/.config",
+        "~/.gnupg",
+        "~/.netrc",
+        "~/.npmrc",
+        "~/.pypirc",
+        "/etc/ssh",
+        "/private/etc/ssh",
+        "/etc/shadow",
+        "/etc/sudoers"
+      ],
+      "allowWrite": [],
+      "denyWrite": ["~"]
+    },
+    "network": {
+      "allowedDomains": [],
+      "deniedDomains": [],
+      "allowManagedDomainsOnly": true
+    }
+  }
+}

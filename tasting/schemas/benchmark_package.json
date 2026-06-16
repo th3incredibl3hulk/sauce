@@ -1,0 +1,111 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "tasting:v1:benchmark_package",
+  "title": "BenchmarkPackage",
+  "type": "object",
+  "required": ["name", "version", "family", "description", "eval_commit", "supported_slices", "required_engine_roles"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-(0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(\\.(0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\\+[0-9a-zA-Z-]+(\\.[0-9a-zA-Z-]+)*)?$"
+    },
+    "family": { "type": "string" },
+    "description": { "type": "string" },
+    "eval_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{7,40}$"
+    },
+    "supported_slices": {
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 1
+    },
+    "required_engine_roles": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["retrieval", "tool_use"]
+      }
+    },
+    "budget_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_turns": { "type": "integer", "minimum": 1 },
+        "max_cost_usd": { "type": "number", "minimum": 0 },
+        "paper_mode_B_base": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "B_base in the paper's action-cost budget formula B = B_base + 2*m_amb + 2*lambda_pat."
+        },
+        "paper_mode_lambda_pat": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "lambda_pat in the paper's action-cost budget formula."
+        }
+      }
+    },
+    "data_setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional hook for populating benchmark data at setup time.",
+      "properties": {
+        "script": {
+          "type": "string",
+          "description": "Path to a Python script relative to the benchmark package directory. Called by `tasting benchmark setup`."
+        },
+        "description": { "type": "string" }
+      }
+    },
+    "private_inputs": {
+      "type": "array",
+      "description": "Privately-sourced input files committed in-tree (e.g. vendor-emailed GT files). Documents where they came from for audit purposes.",
+      "items": {
+        "type": "object",
+        "required": ["path", "description"],
+        "additionalProperties": false,
+        "properties": {
+          "path": { "type": "string", "description": "Path relative to the benchmark package directory." },
+          "description": { "type": "string" },
+          "source": { "type": "string" }
+        }
+      }
+    },
+    "provided_tools": {
+      "type": "array",
+      "description": "Benchmark-provided MCP sidecar tools. These are started by Tasting Core alongside the engine — they are benchmark infrastructure, not engine tools.",
+      "items": {
+        "type": "object",
+        "required": ["id", "command"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "command": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1,
+            "description": "Command to start the MCP stdio server. Paths are relative to the benchmark package directory."
+          },
+          "env": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "Environment variables for the sidecar. Values may contain ${ENV_VAR} references."
+          },
+          "task_data_path_env": {
+            "type": "string",
+            "description": "If set, orchestrator writes current task metadata to a temp file and exports this env var pointing to it. The sidecar is respawned fresh for each task."
+          },
+          "optional": {
+            "type": "boolean",
+            "description": "If true, this sidecar is only attached in noop-baseline or paper-mode runs."
+          }
+        }
+      }
+    }
+  }
+}

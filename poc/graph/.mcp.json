@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "context-engine": {
+      "command": "/Users/leonardplatzer/Documents/context/sauce/poc/graph/bin/server",
+      "args": ["--mcp"],
+      "env": {
+        "CE_DATABASE_URL": "postgres://ce:ce@localhost:5432/ce?sslmode=disable",
+        "CE_EMBEDDING_ENABLED": "true",
+        "CE_EMBEDDING_URL": "http://127.0.0.1:8081",
+        "CE_LLM_API_URL": "https://api.openai.com/v1/chat/completions",
+        "CE_LLM_API_KEY": "${CE_LLM_API_KEY}",
+        "CE_LLM_MODEL": "gpt-4.1-mini",
+        "CE_SEARCH_MODE": "hybrid",
+        "CE_LOG_LEVEL": "error"
+      }
+    }
+  }
+}

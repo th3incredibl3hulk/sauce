@@ -1,0 +1,69 @@
+name: bird-interact
+version: "1.0.0"
+family: text-to-sql
+description: "BIRD-Interact: Interactive text-to-SQL benchmark with knowledge base retrieval"
+eval_commit: "451fe2c"
+supported_slices:
+  - solar_panel
+  - crypto_exchange
+  - archeology_scan
+  - cold_chain_pharma_compliance
+  - cross_border
+  - cybermarket_pattern
+  - disaster_relief
+  - exchange_traded_funds
+  - fake_account
+  - households
+  - hulushows
+  - insider_trading
+  - labor_certification_applications
+  - mental_health
+  - museum_artifact
+  - organ_transplant
+  - planets_data
+  - polar_equipment
+  - reverse_logistics
+  - robot_fault_prediction
+  - sports_events
+  - virtual_idol
+  - all
+required_engine_roles:
+  - retrieval
+budget_policy:
+  max_turns: 20
+  max_cost_usd: 1.0
+  # paper mode: use action-cost budget formula B = B_base + 2*m_amb + 2*lambda_pat
+  # Activate with `tasting run --paper-mode`. Defaults (B_base=6, lambda_pat=6) match
+  # the Universal Cost Scheme from the BIRD-Interact paper §3.2.
+  paper_mode_B_base: 6
+  paper_mode_lambda_pat: 6
+provided_tools:
+  - id: db_exec
+    command: ["uv", "run", "--no-dev", "--project", "eval", "python", "infra/db_exec/shim.py"]
+    env:
+      TASTING_DB_DSN: "postgresql://root:123123@127.0.0.1:55432/postgres"
+      TASTING_DB_NAME: "${TASTING_DB_NAME}"
+  - id: user_sim
+    command: ["python3", "infra/user_sim/shim.py"]
+    task_data_path_env: TASTING_USERSIM_TASK_FILE
+  - id: kb_oracle
+    command: ["python3", "infra/kb_oracle/shim.py"]
+    env:
+      TASTING_DB_NAME: "${TASTING_DB_NAME}"
+    # kb_oracle is only attached when the engine opts in via noop baseline or --paper-mode.
+    # Regular runs with a retrieval engine skip this sidecar (engine has its own KB access).
+    optional: true
+data_setup:
+  script: infra/setup_data.py
+  description: >
+    1. Download public bird_interact_data.jsonl from HuggingFace (birdsql/bird-interact-full).
+    2. Merge with the privately-emailed ground-truth file (data/gt/bird_interact_full_gt_kg_testcases_08022.jsonl,
+       committed in-tree) using infra/vendor/combine_public_with_gt.py (vendored from upstream at eval_commit).
+    3. Download per-database KB files from HuggingFace.
+private_inputs:
+  - path: data/gt/bird_interact_full_gt_kg_testcases_08022.jsonl
+    description: >
+      Ground-truth SQL solutions and test cases, emailed by the BIRD-Interact team upon request
+      (bird.bench25@gmail.com, tag: [bird-interact-full GT&Test Cases]).
+      Committed to the sauce private repo; not part of the public HuggingFace dataset.
+    source: https://github.com/bird-bench/BIRD-Interact

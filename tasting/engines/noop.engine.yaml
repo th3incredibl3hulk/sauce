@@ -1,0 +1,18 @@
+engine:
+  name: noop
+  description: >
+    No-context-engine baseline. Uses only the benchmark's own KB tools
+    (get_all_external_knowledge_names, get_knowledge_definition, get_all_knowledge_definitions)
+    served by the kb_oracle sidecar. No external MCP server is attached.
+    Use this to measure the lift from attaching a context engine (e.g. Brain).
+
+  # Sentinel: orchestrator skips _make_primary_client when this is set.
+  mcp_server_url: "__none__"
+
+  tools:
+    retrieval:
+      tool_name: "__none__"
+      knowledge_id_field: ""
+
+  runtime:
+    model: claude-sonnet-4-6

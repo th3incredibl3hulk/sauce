@@ -1,0 +1,47 @@
+# Finch Scope 0 demo corpus.
+#
+# 25 cherry-picked .md files from collibra/sauce/docs/, ordered to give the
+# Claude Haiku extractor a coherent narrative. Three additional files are
+# held out at ship/demo/live-upload/ for the live-upload moment in the demo
+# (so retrieval after the live upload can demonstrably surface NEW edges to
+# already-loaded notes).
+#
+# Paths are resolved relative to the repo root (parent of ship/). Lines
+# starting with `#` and blank lines are ignored.
+
+# === Architecture & briefs (high-signal core) ===
+ship/docs/finch-architecture.md
+docs/20260422-finch-brief.md
+docs/20260413-Ontology-vs-facts.md
+docs/20260409-context-data-product-pillar.md
+docs/proof-schema.md
+docs/e2e-demo-prove.md
+
+# === ADRs (000-template skipped intentionally; 002-finch-conventions held out for live upload) ===
+ship/docs/adr/001-embedding-service-plan.md
+ship/docs/adr/003-bird-brain-databases.md
+
+# === Plans (proof-planning-context held out for live upload) ===
+# octopodus-semantic-search-8-phase.md is byte-identical to
+# adr/001-embedding-service-plan.md and is intentionally omitted; the
+# bootstrap's content-hash dedup would skip it anyway.
+docs/plans/crawl-pipeline.md
+docs/plans/octopodus-phases-5-8-ontology-builder.md
+docs/plans/octopodus-projects-curation-queue.md
+docs/plans/proof-brief.md
+docs/plans/scalable-ingestion-pipeline.md
+docs/plans/tiered-fact-extraction.md
+
+# === Spike reports ===
+docs/spike-reports/20260425-h6s13-mcp-stack.md
+docs/spike-reports/proof-trace-extraction.md
+docs/spike-report-nemo.md
+
+# === Finchive design pack (deep dive — exercises cross-references) ===
+docs/research/finchive/design-discussion-pack-enterprise-context-engine-v3.md
+docs/research/finchive/design-pack-appendix-a-file-specimens-v1.md
+docs/research/finchive/design-pack-appendix-c-failure-mode-scenarios-v1.md
+docs/research/finchive/design-pack-appendix-d-terminusdb-comparison-v1.md
+docs/research/finchive/design-pack-appendix-f-adjacent-tools-positioning-v1.md
+docs/research/finchive/brainarch/architecture.md
+docs/research/finchive/brainarch/stack.md

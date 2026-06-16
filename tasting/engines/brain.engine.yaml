@@ -1,0 +1,35 @@
+# Brain (Finch) engine declaration for Tasting V1.
+#
+# Prerequisites:
+#   Brain running: make dev (in ship/) — Brain MCP at http://localhost:8080/mcp/explore/<project-id>
+#
+# Required env vars:
+#   BRAIN_PROJECT_MCP_URL   — e.g. http://127.0.0.1:8080/mcp/explore/<project-uuid>
+#   BRAIN_BEARER_TOKEN      — Bearer token for Brain HTTP auth
+#   X_FINCH_TENANT          — Finch tenant header value
+#
+# For single-domain smoke tests: export BRAIN_PROJECT_MCP_URL pointing to that domain's project.
+# For multi-domain runs (--slice all): export a URL pointing to a project with all domains ingested.
+# Per-domain engine files (brain.engine_<db>.yaml) exist for targeted dev runs with hardcoded UUIDs.
+#
+# Smoke test (5 tasks, solar_panel slice):
+#   tasting run \
+#     --benchmark bird-interact@1.0.0 \
+#     --slice solar_panel \
+#     --engine engines/brain.engine.yaml \
+#     --tasks 5 \
+#     --keep-infra
+
+engine:
+  name: "brain"
+  version: "1.0.0"
+  mcp_server_url: "${BRAIN_PROJECT_MCP_URL}"
+  mcp_headers:
+    X-Finch-Tenant: "${X_FINCH_TENANT}"
+  mcp_auth:
+    kind: bearer
+    token: "${BRAIN_BEARER_TOKEN}"
+  tools:
+    retrieval:
+      tool_name: "search_context"
+      knowledge_id_field: "results[*].source_document.body.id"

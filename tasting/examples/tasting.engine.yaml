@@ -1,0 +1,8 @@
+engine:
+  name: "my-context-engine"
+  version: "0.2.1"
+  mcp_server_url: "http://localhost:3000/mcp"
+  tools:
+    retrieval:
+      tool_name: "search_knowledge"
+      knowledge_id_field: "result.knowledge_id"

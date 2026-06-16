@@ -1,0 +1,3 @@
+reaches(?X, ?Y) :- depends_on(?X, ?Y).
+reaches(?X, ?Z) :- depends_on(?X, ?Y), reaches(?Y, ?Z).
+weak_link(?X) :- critical(?X), reaches(?X, ?Y), sla(?Y, bronze).

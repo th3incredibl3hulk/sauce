@@ -1,0 +1,48 @@
+# Bird — Rails control plane for Finch
+#
+# Connects to the shared Finch Postgres cluster. Bird owns its own logical
+# database (`bird_<env>`); Brain owns the `brain` database. Per ADR-003,
+# the two services share a Postgres cluster but never share a database —
+# so cross-DB queries are physically impossible.
+
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  host: <%= ENV.fetch("BIRD_DB_HOST", "localhost") %>
+  port: <%= ENV.fetch("BIRD_DB_PORT", 5432) %>
+  username: <%= ENV.fetch("BIRD_DB_USER", "bird_app") %>
+  password: <%= ENV.fetch("BIRD_DB_PASSWORD", "bird_app") %>
+  migration_username: <%= ENV.fetch("BIRD_DB_ADMIN_USER", "finch") %>
+  migration_password: <%= ENV.fetch("BIRD_DB_ADMIN_PASSWORD", "finch") %>
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+
+development:
+  primary: &primary_development
+    <<: *default
+    database: bird_development
+  queue:
+    <<: *primary_development
+    database: bird_development_queue
+    migrations_paths: db/queue_migrate
+
+test:
+  <<: *default
+  database: bird_test<%= ENV['TEST_ENV_NUMBER'] %>
+
+production:
+  primary: &primary_production
+    <<: *default
+    database: bird_production
+    password: <%= ENV.fetch("BIRD_DB_PASSWORD", "") %>
+  cache:
+    <<: *primary_production
+    database: bird_production_cache
+    migrations_paths: db/cache_migrate
+  queue:
+    <<: *primary_production
+    database: bird_production_queue
+    migrations_paths: db/queue_migrate
+  cable:
+    <<: *primary_production
+    database: bird_production_cable
+    migrations_paths: db/cable_migrate

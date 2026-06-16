@@ -1,0 +1,137 @@
+[
+  {
+    "id": "p2",
+    "problem": "What's our net VAT position? Take the VAT we paid on purchases minus the VAT we collected from customers. Only include transactions where the posted flag is true, and exclude any that were reversed or cancelled.",
+    "sql": "SELECT ROUND(SUM(vat_amt_a - vat_amt_b), 2) FROM finance_events WHERE rev_flg = 0 AND cncl_flg = 0 AND post_flg = 1",
+    "answer": "57122.23",
+    "answer_type": "close_number",
+    "tests": "Agent must pick input_vat_amount (paid on purchases) vs output_vat_amount (collected from customers), understand the direction, AND filter by is_posted/is_reversed/is_cancelled correctly.",
+    "required_columns": [
+      "col-finance-events-vat-amt-a",
+      "col-finance-events-cncl-flg",
+      "col-finance-events-post-flg",
+      "col-finance-events-rev-flg",
+      "col-finance-events-vat-amt-b"
+    ],
+    "confusing_columns": []
+  },
+  {
+    "id": "p7",
+    "problem": "How many closed-lost deals are there in sales? I mean deals that reached a terminal stage but were not won.",
+    "sql": "SELECT COUNT(*) FROM sales_events WHERE cls_flg = 1 AND won_flg = 0",
+    "answer": "123",
+    "answer_type": "exact_number",
+    "tests": "Agent must understand is_closed (any terminal stage) vs is_won (specifically won). Closed but not won = lost. The distinction requires definitions.",
+    "required_columns": [
+      "col-sales-events-cls-flg",
+      "col-sales-events-won-flg"
+    ],
+    "confusing_columns": []
+  },
+  {
+    "id": "p13",
+    "problem": "How many finance events were cancelled before posting \u2014 meaning they never hit the ledger \u2014 and also weren't reversed?",
+    "sql": "SELECT COUNT(*) FROM finance_events WHERE cncl_flg = 1 AND post_flg = 0 AND rev_flg = 0",
+    "answer": "64",
+    "answer_type": "exact_number",
+    "tests": "Agent must understand the posting lifecycle: is_cancelled (pre-posting, no ledger), is_posted (hit the ledger), is_reversed (post-posting offset). Three flags, each with distinct meaning.",
+    "required_columns": [
+      "col-finance-events-cncl-flg",
+      "col-finance-events-post-flg",
+      "col-finance-events-rev-flg"
+    ],
+    "confusing_columns": []
+  },
+  {
+    "id": "p16",
+    "problem": "What's the average contracted tooling cost minus the average list price for engineering? I want to know how much we save per tool vs sticker price. Real events only.",
+    "sql": "SELECT ROUND(AVG(tool_prc_a) - AVG(tool_prc_l), 2) FROM engineering_events WHERE del_flg = 0 AND test_flg = 0",
+    "answer": "2465.13",
+    "answer_type": "close_number",
+    "tests": "Agent must use actual_price_tooling_usd (contracted) and list_price_tooling_usd (published). Must not confuse with actual_cost_usd or budget_cost_usd. Multiple cost/price columns to disambiguate.",
+    "required_columns": [
+      "col-engineering-events-tool-prc-a",
+      "col-engineering-events-del-flg",
+      "col-engineering-events-test-flg",
+      "col-engineering-events-tool-prc-l"
+    ],
+    "confusing_columns": [
+      "col-engineering-events-cst-actl",
+      "col-engineering-events-cst-bdgt"
+    ]
+  },
+  {
+    "id": "p27",
+    "problem": "How many active employees are in critical roles AND flagged as flight risks? I need the count of people who are both business-critical and at risk of leaving.",
+    "sql": "SELECT COUNT(*) FROM hr_events WHERE critical_role_flg = 1 AND flight_risk_flg = 1 AND actv_flg = 1",
+    "answer": "50",
+    "answer_type": "exact_number",
+    "tests": "Agent must use is_critical_role (Talent Management designation, has succession plan) not is_high_potential (HiPo designation). Must use is_flight_risk (human-assessed flag) not flight_risk_score (continuous model output) or attrition_risk_category (bucketed). Must use is_active (employment status) not is_on_payroll.",
+    "required_columns": [
+      "col-hr-events-critical-role-flg",
+      "col-hr-events-flight-risk-flg",
+      "col-hr-events-actv-flg"
+    ],
+    "confusing_columns": [
+      "col-hr-events-hi-pot-flg",
+      "col-hr-events-flight-risk-scr",
+      "col-hr-events-actv-pyrl-flg"
+    ]
+  },
+  {
+    "id": "p30",
+    "problem": "What is the total attributed revenue from retargeting campaigns that actually converted? Exclude bot traffic and test events.",
+    "sql": "SELECT ROUND(SUM(attributed_rev), 2) FROM marketing_events WHERE retargeting_flg = 1 AND conv_event_flg = 1 AND bot_traffic_flg = 0 AND test_event_flg = 0",
+    "answer": "1920814.71",
+    "answer_type": "close_number",
+    "tests": "Agent must use attributed_revenue (model-assigned portion) not gross_revenue (total before deductions) or net_revenue (after returns). Must use is_retargeting (re-engaged users) and is_conversion_event (actual conversion). Must exclude bot_traffic and test.",
+    "required_columns": [
+      "col-marketing-events-attributed-rev",
+      "col-marketing-events-retargeting-flg",
+      "col-marketing-events-conv-event-flg",
+      "col-marketing-events-bot-traffic-flg",
+      "col-marketing-events-test-event-flg"
+    ],
+    "confusing_columns": [
+      "col-marketing-events-gross-rev",
+      "col-marketing-events-net-rev"
+    ]
+  },
+  {
+    "id": "p33",
+    "problem": "How much more does an average won sales deal bring in compared to an average legal settlement payout? Calculate the average net deal amount for won deals (excluding deleted) minus the average settlement amount actually paid for active legal matters with payouts.",
+    "sql": "SELECT ROUND((SELECT AVG(net_deal_amt) FROM sales_events WHERE won_flg = 1 AND del_flg = 0 AND net_deal_amt IS NOT NULL) - (SELECT AVG(stlmt_amt_paid) FROM legal_events WHERE active_flg = 1 AND stlmt_amt_paid IS NOT NULL AND stlmt_amt_paid > 0), 2)",
+    "answer": "380.88",
+    "answer_type": "close_number",
+    "tests": "Cross-domain problem requiring sales net_deal_amount (final recognized value after deductions) and legal settlement_amount_paid (actual disbursement). Must not use gross_deal_amount for sales or settlement_amount_agreed for legal. Requires subqueries to compute each average independently.",
+    "required_columns": [
+      "col-sales-events-net-deal-amt",
+      "col-sales-events-won-flg",
+      "col-sales-events-del-flg",
+      "col-legal-events-stlmt-amt-paid",
+      "col-legal-events-active-flg"
+    ],
+    "confusing_columns": [
+      "col-sales-events-gross-deal-amt",
+      "col-legal-events-stlmt-amt-agreed",
+      "col-legal-events-judgment-amt"
+    ]
+  },
+  {
+    "id": "p36",
+    "problem": "How many engineering events had their estimated effort hours exceed the actual effort hours (i.e., the work was overestimated)? Only real, non-deleted events.",
+    "sql": "SELECT COUNT(*) FROM engineering_events WHERE eff_hrs_e > eff_hrs_a AND del_flg = 0 AND test_flg = 0 AND eff_hrs_e IS NOT NULL AND eff_hrs_a IS NOT NULL",
+    "answer": "70",
+    "answer_type": "exact_number",
+    "tests": "Agent must correctly identify estimated_effort_hours (planning estimate from story points) vs actual_effort_hours (time-tracking logged hours). The question asks for estimated > actual, meaning overestimation. Must not swap the comparison direction.",
+    "required_columns": [
+      "col-engineering-events-eff-hrs-e",
+      "col-engineering-events-eff-hrs-a",
+      "col-engineering-events-del-flg",
+      "col-engineering-events-test-flg"
+    ],
+    "confusing_columns": [
+      "col-engineering-events-story-points"
+    ]
+  }
+]

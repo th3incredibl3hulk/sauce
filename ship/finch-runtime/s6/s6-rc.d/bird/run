@@ -1,0 +1,4 @@
+#!/command/with-contenv bash
+exec 2>&1
+cd /rails
+exec s6-setuidgid finch bundle exec rails server -b 0.0.0.0 -p 3000

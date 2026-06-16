@@ -1,0 +1,230 @@
+@prefix ce: <https://schema.collibra.com/ce/v1#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://schema.collibra.com/ce/ontology/analytics-agent> a owl:Ontology ;
+    rdfs:label "analytics-agent" ;
+    owl:versionInfo "1.0.0" .
+
+# Entity Types
+
+ce:Metric a owl:Class ;
+    rdfs:label "Metric" ;
+    rdfs:comment "A named business measure that produces a single scalar value. Look for: KPIs, ratios, scores, rates, indexes, aggregations (avg/sum/count), composite calculations that combine multiple columns. Each metric must capture its full derivation: which columns feed it, the exact arithmetic, and any prerequisite filters or dedup steps. A metric answers a business question ('what is our churn rate?'); a formula is a reusable SQL fragment that may appear inside multiple metrics." .
+
+ce:Column a owl:Class ;
+    rdfs:label "Column" ;
+    rdfs:comment "A specific database column that stores a value. Look for: columns referenced in domain logic, columns with coded/enumerated values, columns that serve as temporal keys or snapshot timestamps, columns with non-obvious names that need a human-readable mapping. Always record the table.column reference. When a column has a finite set of valid values (status codes, category labels, flags), extract each value as a separate EnumValue entity." .
+
+ce:Table a owl:Class ;
+    rdfs:label "Table" ;
+    rdfs:comment "A database table or view. Look for: what real-world entity each table represents, whether it is a fact table (time-series with snapshot keys) or a dimension table (slowly changing), its primary key, its grain (what one row represents — e.g. 'one row per customer per month'), and which other tables it joins to. For fact tables, note the temporal key column used to get the latest record per group. Getting grain wrong causes silent aggregation errors." .
+
+ce:Condition a owl:Class ;
+    rdfs:label "Condition" ;
+    rdfs:comment "A named filter, classification rule, or data scoping pattern. Look for: threshold-based classifications (e.g. 'high risk' = warrclaims > 2), status filters (e.g. WHERE state = 'active'), temporal scoping patterns (e.g. 'latest record per entity' via MAX(timestamp)), NULL-handling rules, and any domain-specific row selection logic. Capture the exact SQL WHERE clause or CTE pattern." .
+
+ce:Formula a owl:Class ;
+    rdfs:label "Formula" ;
+    rdfs:comment "A reusable SQL expression that may appear inside multiple metrics or queries. Look for: CTE patterns for dedup or aggregation, CASE expressions for bucketing, type-cast patterns for text-stored numerics, JSON field access paths, and multi-step derivations where one formula feeds another. Capture the full SQL expression, not a simplified version. A formula is a building block; a metric is the named business measure it helps compute." .
+
+ce:JoinPath a owl:Class ;
+    rdfs:label "JoinPath" ;
+    rdfs:comment "A specific join condition between two tables, carrying the exact ON clause and any required WHERE filters. Look for: foreign key relationships, bridge/link tables that connect two domain tables, snapshot-key joins (fact table key = dimension table snapshot key), and multi-hop join chains needed to connect distant tables. Each JoinPath must name both tables and the full join predicate including join type (INNER, LEFT, etc.)." .
+
+ce:Term a owl:Class ;
+    rdfs:label "Term" ;
+    rdfs:comment "A domain-specific term, abbreviation, or colloquial phrase that maps to a technical entity. Look for: acronyms (MTBF, MTTR, ADR), informal names users would say ('downtime score', 'juice to the grid'), column name abbreviations (warrstate = warranty state), and jargon that a newcomer wouldn't understand." .
+
+ce:EnumValue a owl:Class ;
+    rdfs:label "EnumValue" ;
+    rdfs:comment "A specific valid value for a coded or enumerated column. Look for: status codes ('active', 'inactive', 'pending'), category labels ('residential', 'commercial'), boolean flags, grade levels, type discriminators, and any column where only certain values are meaningful. Capture the exact value as stored in the database plus its human-readable meaning." .
+
+ce:DataSource a owl:Class ;
+    rdfs:label "DataSource" ;
+    rdfs:comment "A database, schema, catalog, or connection target that hosts tables. Look for: database names, schema qualifiers (e.g. analytics.public.table_name), connection identifiers, and environment distinctions (prod vs staging). Essential when queries must reference fully-qualified table names or cross-database joins." .
+
+# Edge Types
+
+ce:usesColumn a owl:ObjectProperty ;
+    rdfs:label "usesColumn" ;
+    rdfs:comment "This entity references or reads from this column" ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ce:Metric ce:Condition ce:Formula ) ] ;
+    rdfs:range ce:Column .
+
+ce:computedVia a owl:ObjectProperty ;
+    rdfs:label "computedVia" ;
+    rdfs:comment "This metric is calculated using this formula" ;
+    rdfs:domain ce:Metric ;
+    rdfs:range ce:Formula .
+
+ce:filteredBy a owl:ObjectProperty ;
+    rdfs:label "filteredBy" ;
+    rdfs:comment "This entity applies a filter or uses a specific condition or value" ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ce:Metric ce:Condition ) ] ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( ce:Column ce:EnumValue ) ] .
+
+ce:belongsTo a owl:ObjectProperty ;
+    rdfs:label "belongsTo" ;
+    rdfs:comment "This column belongs to this table" ;
+    rdfs:domain ce:Column ;
+    rdfs:range ce:Table .
+
+ce:connectsTable a owl:ObjectProperty ;
+    rdfs:label "connectsTable" ;
+    rdfs:comment "This join path connects these tables via a specific join condition" ;
+    rdfs:domain ce:JoinPath ;
+    rdfs:range ce:Table .
+
+ce:aliasOf a owl:ObjectProperty ;
+    rdfs:label "aliasOf" ;
+    rdfs:comment "This term is an informal name or synonym for this entity" ;
+    rdfs:domain ce:Term ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( ce:Metric ce:Condition ce:Column ce:EnumValue ) ] .
+
+ce:dependsOn a owl:ObjectProperty ;
+    rdfs:label "dependsOn" ;
+    rdfs:comment "This metric or formula requires another metric or column as input" ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ce:Metric ce:Formula ) ] ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( ce:Metric ce:Column ) ] .
+
+ce:hasValue a owl:ObjectProperty ;
+    rdfs:label "hasValue" ;
+    rdfs:comment "This column accepts this specific enumerated value" ;
+    rdfs:domain ce:Column ;
+    rdfs:range ce:EnumValue .
+
+ce:hostedIn a owl:ObjectProperty ;
+    rdfs:label "hostedIn" ;
+    rdfs:comment "This table lives in this database or schema" ;
+    rdfs:domain ce:Table ;
+    rdfs:range ce:DataSource .
+
+ce:associatedWith a owl:ObjectProperty ;
+    rdfs:label "associatedWith" ;
+    rdfs:comment "These entities are meaningfully related but don't have a more specific relationship" ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ce:Metric ce:Column ce:Table ce:Condition ce:Formula ce:JoinPath ce:Term ce:EnumValue ce:DataSource ) ] ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( ce:Metric ce:Column ce:Table ce:Condition ce:Formula ce:JoinPath ce:Term ce:EnumValue ce:DataSource ) ] .
+
+# Metadata Fields (SHACL)
+
+ce:Analytics-agentShape a sh:NodeShape ;
+    sh:targetClass ce:Entity ;
+    sh:property [
+        sh:path ce:name ;
+        sh:datatype xsd:string ;
+        sh:minCount 1 ;
+        rdfs:comment "Short canonical label, 1-6 words" ;
+    ] ;
+    sh:property [
+        sh:path ce:definition ;
+        sh:datatype xsd:string ;
+        sh:minCount 1 ;
+        rdfs:comment "Fact-dense summary: what it is, known values/instances, how it relates to other entities, and how it is used" ;
+    ] ;
+    sh:property [
+        sh:path ce:aliases ;
+        sh:nodeKind sh:Literal ;
+        sh:minCount 1 ;
+        rdfs:comment "Search phrases including informal synonyms, abbreviations, question fragments" ;
+    ] ;
+    sh:property [
+        sh:path ce:domain ;
+        sh:datatype xsd:string ;
+        rdfs:comment "Specific domain slug (e.g. solar-operations)" ;
+    ] ;
+    sh:property [
+        sh:path ce:columns ;
+        sh:nodeKind sh:Literal ;
+        rdfs:comment "Exact table.column references if mentioned" ;
+    ] ;
+    sh:property [
+        sh:path ce:formula ;
+        sh:datatype xsd:string ;
+        rdfs:comment "Verbatim SQL expression or calculation formula from the document" ;
+    ] ;
+    sh:property [
+        sh:path ce:filters ;
+        sh:nodeKind sh:Literal ;
+        rdfs:comment "Verbatim SQL WHERE conditions from the document" ;
+    ] ;
+    sh:property [
+        sh:path ce:thresholds ;
+        sh:nodeKind sh:Literal ;
+        rdfs:comment "Numeric or categorical cutoffs if mentioned" ;
+    ] ;
+    sh:property [
+        sh:path ce:tables ;
+        sh:nodeKind sh:Literal ;
+        rdfs:comment "All tables involved if mentioned" ;
+    ] ;
+    sh:property [
+        sh:path ce:tags ;
+        sh:datatype rdf:JSON ;
+        rdfs:comment "Additional use-case-specific metadata fields" ;
+    ] .
+
+# Skills
+
+ce:textToSqlSkill a ce:Skill ;
+    rdfs:label "text-to-sql" ;
+    rdfs:comment "Traverse the knowledge graph from a matched entity to collect tables, columns, joins, filters, and formulas needed to write a correct SQL query" ;
+    ce:trigger "text-to-sql" ;
+    ce:assemblyRule "sql-context" ;
+    ce:entryType ce:Metric ;
+    ce:entryType ce:Column ;
+    ce:entryType ce:Table ;
+    ce:entryType ce:Condition ;
+    ce:entryType ce:Formula ;
+    ce:entryType ce:JoinPath ;
+    ce:entryType ce:EnumValue ;
+    ce:hasTraversalPath [
+        ce:edgeType ce:usesColumn ;
+        ce:direction "outgoing" ;
+        ce:targetType ce:Column ;
+        ce:pathLabel "columns" ;
+        ce:depth 1 ;
+    ] ;
+    ce:hasTraversalPath [
+        ce:edgeType ce:belongsTo ;
+        ce:direction "outgoing" ;
+        ce:targetType ce:Table ;
+        ce:pathLabel "tables" ;
+        ce:sourceLabel "columns" ;
+        ce:depth 1 ;
+    ] ;
+    ce:hasTraversalPath [
+        ce:edgeType ce:connectsTable ;
+        ce:direction "incoming" ;
+        ce:targetType ce:JoinPath ;
+        ce:pathLabel "join_paths" ;
+        ce:sourceLabel "tables" ;
+        ce:depth 1 ;
+    ] ;
+    ce:hasTraversalPath [
+        ce:edgeType ce:computedVia ;
+        ce:direction "outgoing" ;
+        ce:targetType ce:Formula ;
+        ce:pathLabel "formulas" ;
+        ce:depth 1 ;
+    ] ;
+    ce:hasTraversalPath [
+        ce:edgeType ce:filteredBy ;
+        ce:direction "outgoing" ;
+        ce:targetType ce:Column ;
+        ce:targetType ce:EnumValue ;
+        ce:pathLabel "filters" ;
+        ce:depth 1 ;
+    ] ;
+    ce:hasTraversalPath [
+        ce:edgeType ce:dependsOn ;
+        ce:direction "outgoing" ;
+        ce:targetType ce:Metric ;
+        ce:targetType ce:Column ;
+        ce:pathLabel "dependencies" ;
+        ce:depth 1 ;
+    ] .
+

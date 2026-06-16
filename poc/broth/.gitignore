@@ -1,0 +1,7 @@
+.env
+server/.env
+output/
+__pycache__/
+*.pyc
+.venv/
+node_modules/
